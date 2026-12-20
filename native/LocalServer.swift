@@ -97,7 +97,7 @@ final class LocalServer: @unchecked Sendable {
                 return
             }
             guard method=="GET" || method=="HEAD" else{self.fail(c,405);return}
-            let types=["/":"text/html; charset=utf-8","/index.html":"text/html; charset=utf-8","/style.css":"text/css",
+            let types=["/":"text/html; charset=utf-8","/index.html":"text/html; charset=utf-8","/style.css":"text/css","/icon.png":"image/png",
                        "/app.js":"text/javascript","/logos.js":"text/javascript","/defaults.js":"text/javascript",
                        "/desktop.js":"text/javascript","/aerial.jpg":"image/jpeg","/aerial.mp4":"video/mp4"]
             guard let type=types[path] else{self.fail(c,404);return}

@@ -21,7 +21,7 @@ function notice(msg,restore=false){
  }
  timer=setTimeout(()=>el.hidden=true,5500)
 }
-const release='0.2.12'
+const release='0.2.13'
 const mirror=globalThis.browser?.storage?.local
 const snapshotKey='homeForSafariBackupV1'
 let lastWrite=Promise.resolve()

@@ -4,16 +4,16 @@
 
 Make your favorite sites the first thing you see in a new Safari tab. Choose full site logos, rearrange widgets and use a Mac video wallpaper. The page runs locally and opens offline. Visiting websites and fetching new logos requires a network connection.
 
-## Download 0.2.12
+## Download 0.2.13
 
 Both builds require **macOS 15 or later**. Choose ** → About This Mac** and check the chip or processor.
 
 | Your Mac | Download |
 | --- | --- |
-| Apple silicon (M1 or later) | [Apple silicon ZIP (arm64)](https://github.com/MSPortnov/Home-for-Safari/releases/download/v0.2.12/Home-for-Safari-0.2.12-macOS-arm64.zip) |
-| Intel | [Intel ZIP (x86_64)](https://github.com/MSPortnov/Home-for-Safari/releases/download/v0.2.12/Home-for-Safari-0.2.12-macOS-x86_64.zip) |
+| Apple silicon (M1 or later) | [Apple silicon ZIP (arm64)](https://github.com/MSPortnov/Home-for-Safari/releases/download/v0.2.13/Home-for-Safari-0.2.13-macOS-arm64.zip) |
+| Intel | [Intel ZIP (x86_64)](https://github.com/MSPortnov/Home-for-Safari/releases/download/v0.2.13/Home-for-Safari-0.2.13-macOS-x86_64.zip) |
 
-[Release notes and SHA-256 checksums](https://github.com/MSPortnov/Home-for-Safari/releases/tag/v0.2.12). The Intel archive and its ad hoc signature have been verified. The app has not yet been tested on an Intel Mac.
+[Release notes and SHA-256 checksums](https://github.com/MSPortnov/Home-for-Safari/releases/tag/v0.2.13). The Intel archive and its ad hoc signature have been verified. The app has not yet been tested on an Intel Mac.
 
 ## Install
 

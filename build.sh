@@ -15,6 +15,7 @@ iconutil -c icns build/Home.iconset -o "$app/Contents/Resources/Home.icns"
 cp native/Header.js "$app/Contents/Resources/"
 cp web/{index.html,style.css,app.js,defaults.js,logos.js,desktop.js} "$app/Contents/Resources/web/"
 cp web/* "$ext/Contents/Resources/"
+cp build/Home.iconset/icon_128x128.png "$app/Contents/Resources/web/icon.png"
 cp build/Home.iconset/icon_128x128.png "$ext/Contents/Resources/icon.png"
 info(){
 cat <<PLIST
@@ -25,7 +26,7 @@ cat <<PLIST
 <key>CFBundleExecutable</key><string>$1</string>
 <key>CFBundleIdentifier</key><string>ru.mportnov.HomeForSafari$2</string>
 <key>CFBundlePackageType</key><string>$3</string>
-<key>CFBundleVersion</key><string>30</string>
+<key>CFBundleVersion</key><string>31</string>
 <key>CFBundleShortVersionString</key><string>$version</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string>
 $4

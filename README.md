@@ -4,16 +4,16 @@
 
 «Избранное» для новой вкладки Safari на Mac. Добавляйте сайты, выбирайте логотипы, меняйте порядок виджетов и ставьте видеообои macOS. Страница открывается локально и работает без интернета. Для перехода на сайты и загрузки новых логотипов нужна сеть.
 
-## Скачать 0.2.12
+## Скачать 0.2.13
 
 Для обеих сборок нужна **macOS 15 или новее**. Откройте ** → Об этом Mac** и посмотрите, какой чип или процессор указан.
 
 | Ваш Mac | Скачать |
 | --- | --- |
-| Чип Apple (M1 и новее) | [ZIP для Apple Silicon (arm64)](https://github.com/MSPortnov/Home-for-Safari/releases/download/v0.2.12/Home-for-Safari-0.2.12-macOS-arm64.zip) |
-| Процессор Intel | [ZIP для Intel (x86_64)](https://github.com/MSPortnov/Home-for-Safari/releases/download/v0.2.12/Home-for-Safari-0.2.12-macOS-x86_64.zip) |
+| Чип Apple (M1 и новее) | [ZIP для Apple Silicon (arm64)](https://github.com/MSPortnov/Home-for-Safari/releases/download/v0.2.13/Home-for-Safari-0.2.13-macOS-arm64.zip) |
+| Процессор Intel | [ZIP для Intel (x86_64)](https://github.com/MSPortnov/Home-for-Safari/releases/download/v0.2.13/Home-for-Safari-0.2.13-macOS-x86_64.zip) |
 
-[Описание выпуска и контрольные суммы SHA-256](https://github.com/MSPortnov/Home-for-Safari/releases/tag/v0.2.12). Архив Intel и локальная подпись проверены. Запуск на Mac с процессором Intel пока не тестировался.
+[Описание выпуска и контрольные суммы SHA-256](https://github.com/MSPortnov/Home-for-Safari/releases/tag/v0.2.13). Архив Intel и локальная подпись проверены. Запуск на Mac с процессором Intel пока не тестировался.
 
 ## Как установить
 
