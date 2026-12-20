@@ -21,7 +21,7 @@ function notice(msg,restore=false){
  }
  timer=setTimeout(()=>el.hidden=true,5500)
 }
-const release='0.1.16'
+const release='0.2.12'
 const mirror=globalThis.browser?.storage?.local
 const snapshotKey='homeForSafariBackupV1'
 let lastWrite=Promise.resolve()
@@ -71,6 +71,7 @@ function save(){
  try{localStorage.setItem(key,text)}
  catch{notice(t('Хранилище страницы недоступно. Скачайте JSON.','Page storage unavailable. Export a JSON copy.'))}
  persistMirror(text)
+ storeShared(text)
  render()
 }
 const paths={add:'M12 4v16M4 12h16',settings:'M3 6h9m5 0h4M3 18h4m5 0h9M12 6a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M7 18a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0',close:'M6 6l12 12M18 6 6 18',more:'M5 12h.6m6 0h.6m6 0h.6',back:'M20 12H4l7-7m-7 7 7 7',search:'M17 17l5 5M18 10a8 8 0 1 0-16 0 8 8 0 1 0 16 0'}
@@ -223,10 +224,49 @@ function bindWidgetOrder(){
    }
  }
 }
+function paintTile(tile,item,interactive=false){
+ const p=prefs(),group=!!item.items, info=group?null:brands[host(item.url)]
+ let mode=item.mode||p.mode
+ if(mode==='preview'&&!item.shot)mode='glass'
+ tile.className='tile '+mode+(group?' folder':'')
+ const color=item.color||info?.[1]||'#2659af'
+ tile.style.setProperty('--brand',color)
+ tile.style.setProperty('--text',parseInt(color.slice(1,3),16)*.3+parseInt(color.slice(3,5),16)*.59+parseInt(color.slice(5),16)*.11>150?'#202124':'white')
+ tile.innerHTML=`<div class="mark">${mode==='preview'?`<img src="${esc(item.shot)}" alt="">`:art(item)}</div>${p.labels||group?`<span>${esc(item.name)}</span>`:''}${interactive?button('more',t('Изменить','Edit')):''}`
+}
+// A dialog obscures the wallpaper. Sample the area behind the original tile
+// without starting another video or persisting the frame.
+function previewBackdrop(canvas,source){
+ const p=prefs(),sky=$('#sky')
+ const box=source?.getBoundingClientRect()
+ const w=innerWidth,h=innerHeight
+ const x=box?box.left+box.width/2:w/2,y=box?box.top+box.height/2:h/2
+ const width=canvas.clientWidth,height=canvas.clientHeight
+ if(!width||!height)return
+ canvas.width=Math.round(width*devicePixelRatio)
+ canvas.height=Math.round(height*devicePixelRatio)
+ const ctx=canvas.getContext('2d')
+ ctx.scale(canvas.width/width,canvas.height/height)
+ const scale=1+p.blur/250
+ const left=width/2-x+w*(1-scale)/2,top=height/2-y+h*(1-scale)/2
+ canvas.style.backgroundImage=getComputedStyle(sky).backgroundImage
+ canvas.style.backgroundSize=w*scale+'px '+h*scale+'px'
+ canvas.style.backgroundPosition=left+'px '+top+'px'
+ const media=vid.classList.contains('active')&&!vid.hidden&&vid.readyState>=2?vid:still
+ const mw=media.videoWidth||media.naturalWidth,mh=media.videoHeight||media.naturalHeight
+ if(p.wall&&mw&&mh&&!media.hidden){
+   const zoom=scale*Math.max(w/mw,h/mh)
+   ctx.drawImage(media,width/2-x+(w-mw*zoom)/2,height/2-y+(h-mh*zoom)/2,mw*zoom,mh*zoom)
+ }
+ ctx.fillStyle=$('#shade').style.backgroundColor
+ ctx.fillRect(0,0,width,height)
+ canvas.style.filter=sky.style.filter
+}
 function render(){
  layout()
  const p=prefs()
  root.lang=ru()?'ru':'en'
+ document.title=t('Избранное','Favorites')
  const widgets={
    clock:'<time></time>',date:'<p></p>',
    search:`<form><input type="search" placeholder="${esc(p.engine)}" required><button aria-label="${t('Поиск','Search')}">${icon('search')}</button></form>`
@@ -236,16 +276,10 @@ function render(){
  if($('header form'))$('header form').onsubmit=e=>{e.preventDefault();location.href=engines[p.engine]+encodeURIComponent($('header input').value)}
  grid.replaceChildren()
  list().forEach((item,i)=>{
- const tile=document.createElement('a'), group=!!item.items, info=group?null:brands[host(item.url)]
- let mode=item.mode||p.mode
- if(mode==='preview'&&!item.shot)mode='glass'
- tile.className='tile '+mode+(group?' folder':'')
+ const tile=document.createElement('a'),group=!!item.items
+ paintTile(tile,item,true)
  tile.href=group?'#':item.url;tile.title=item.name
  if(!group&&p.blank){tile.target='_blank';tile.rel='noopener'}
- const color=item.color||info?.[1]||'#2659af'
- tile.style.setProperty('--brand',color)
- tile.style.setProperty('--text',parseInt(color.slice(1,3),16)*.3+parseInt(color.slice(3,5),16)*.59+parseInt(color.slice(5),16)*.11>150?'#202124':'white')
- tile.innerHTML=`<div class="mark">${mode==='preview'?`<img src="${esc(item.shot)}" alt="">`:art(item)}</div>${p.labels||group?`<span>${esc(item.name)}</span>`:''}${button('more',t('Изменить','Edit'))}`
  if(group)tile.onclick=e=>{e.preventDefault();folder=item;render()}
  tile.oncontextmenu=tile.querySelector('button').onclick=e=>{e.preventDefault();e.stopPropagation();edit(i)}
  tile.draggable=true
@@ -293,26 +327,117 @@ function edit(i,fromTab){
  <input id="name" maxlength="80" placeholder="${t('Название','Title')}" value="${esc(item.name)}" ${group?'required':''}>
  ${group?'':`<label>${t('Стиль','Style')}<select id="style">${choices({'':t('Как у всех','Default'),...modes()},item.mode)}</select></label>
  <label>${t('Фон Brand / Minimal','Brand / Minimal background')}<input type="color" value="${item.color||(item.url&&brands[host(item.url)]?.[1])||'#2659af'}"></label>
- <button type="button" id="pic">${t('Загрузить логотип','Choose logo')}</button>
- <button type="button" id="shot">${t('Загрузить снимок сайта','Choose screenshot')}</button>
- <button type="button" id="reset">${t('Вернуть автоматический вид','Reset artwork')}</button>`}
+ <div class="previewSlot"><div class="previewSurface"><canvas aria-hidden="true"></canvas></div><div id="iconPreview"></div></div>
+ <div class="iconEditor">
+ <button type="button" id="refreshIcon">${t('Загрузить с сайта','Load from site')}</button>
+ <button type="button" id="pic">${t('Своя иконка','Custom icon')}</button>
+ </div>
+ <section id="iconSearch" hidden>
+   <div role="status" id="iconStatus"></div>
+   <div id="iconChoices"></div>
+ </section>`}
  ${folder&&i!=null?`<button type="button" id="out">${t('Вынести из папки','Move out of folder')}</button>`:''}
  <div class="row">${i==null?'':`<button type="button" class="danger">${t('Удалить','Delete')}</button>`}<button class="primary">${t('Сохранить','Save')}</button></div></form>`
  modal.showModal();$('dialog .close').onclick=()=>modal.close()
  if(!group){
+ const preview=$('#iconPreview'),refresh=$('#refreshIcon')
+ const slot=preview.parentElement,canvas=slot.querySelector('canvas')
+ const fitPreview=()=>{
+   const column=parseFloat(getComputedStyle(grid).gridTemplateColumns)
+   slot.style.width=(Number.isFinite(column)?column:prefs().size)+'px'
+   slot.style.maxWidth=preview.classList.contains('minimal')?'min(118px,100%)':'100%'
+   slot.style.borderRadius=getComputedStyle(preview).borderRadius
+   previewBackdrop(canvas,grid.children[i])
+ }
+ const redraw=()=>{
+   let url
+   try{url=address($('#url').value)}catch{}
+   const name=$('#name').value.trim()||(url&&(brands[host(url)]?.[0]||host(url)))||'＋'
+   paintTile(preview,{...draft,url:url||'https://invalid.invalid/',name,mode:$('#style').value})
+   canvas.hidden=!preview.classList.contains('glass')
+   fitPreview()
+ }
+ redraw()
+ const observer=new ResizeObserver(fitPreview)
+ observer.observe(grid)
+ modal.addEventListener('close',()=>{
+   observer.disconnect()
+   if(!modal.open&&preview.isConnected)modal.replaceChildren()
+ },{once:true})
+ $('#name').oninput=redraw
+ $('#style').onchange=redraw
+ const choosePic=pic=>{
+   draft.pic=pic
+   if(($('#style').value||prefs().mode)==='preview')$('#style').value='glass'
+   redraw()
+ }
+ let generation=0
+ refresh.onclick=async()=>{
+   const input=$('#url')
+   let url
+   try{url=address(input.value)}catch{input.setCustomValidity(t('Проверьте адрес','Invalid address'));input.reportValidity();return}
+   const search=$('#iconSearch'),status=$('#iconStatus'),box=$('#iconChoices')
+   const run=++generation
+   const active=()=>generation===run&&modal.open&&refresh.isConnected
+   refresh.disabled=true
+   search.hidden=false
+   box.replaceChildren()
+   status.classList.add('searching')
+   status.textContent=t('Ищем иконки…','Searching for icons…')
+   let failed=false,sourceOnly=false
+   const background=standalone?localPost('/scan',{url}).catch(()=>({error:'connection'})).then(reply=>{
+     failed=!!reply.error
+     sourceOnly=reply.probe==='no'
+     return reply
+   }):null
+   const seen=new Set()
+   try{
+     await findOptions(new URL(url),null,option=>{
+       if(!active()||seen.has(option.pic))return
+       seen.add(option.pic)
+       const btn=document.createElement('button'),img=new Image()
+       btn.type='button'
+       img.src=option.pic;img.alt=''
+       btn.setAttribute('aria-pressed',String(option.pic===draft.pic))
+       btn.setAttribute('aria-label',t('Иконка ','Icon ')+seen.size+', '+option.width+' × '+option.height)
+       btn.append(img,option.width+' × '+option.height)
+       btn.onclick=()=>{
+         for(const child of box.children)child.setAttribute('aria-pressed',String(child===btn))
+         choosePic(option.pic)
+       }
+       btn.dataset.rank=option.rank
+       const next=[...box.children].find(el=>Number(el.dataset.rank)<option.rank)
+       box.insertBefore(btn,box.matches(':hover,:focus-within')?null:next||null)
+       status.textContent=t('Ищем иконки… Найдено ','Searching… Found ')+seen.size
+     },active,background)
+   }finally{
+     if(active()){
+       refresh.disabled=false
+       status.classList.remove('searching')
+       status.textContent=seen.size?t('Выберите иконку','Choose an icon')+' · '+seen.size:
+         sourceOnly?t('В исходном HTML нет иконок. Safari не разрешил чтение отрисованной страницы.','No icons in HTML. Safari did not allow reading the rendered page.'):failed?t('Не удалось прочитать сайт. Повторите попытку.','Unable to read the site. Try again.'):t('Иконки не найдены','No icons found')
+     }
+   }
+ }
  $('#url').oninput=e=>{
+   generation++
+   refresh.disabled=false
+   $('#iconSearch').hidden=true
    e.target.setCustomValidity('')
+   redraw()
    try{
      const url=new URL(address(e.target.value))
      $('#name').placeholder=brands[host(url)]?.[0]||host(url)
    }catch{}
  }
- $('input[type=color]').oninput=e=>draft.color=e.target.value
- for(const k of ['pic','shot'])$('#'+k).onclick=()=>pick('image/*',async f=>{
- draft[k]=await resizeImage(f,k==='pic'?512:640);$('#'+k).textContent='✓ '+f.name
- $('#style').value=k==='shot'?'preview':'glass'
+ $('input[type=color]').oninput=e=>{draft.color=e.target.value;redraw()}
+ $('#pic').onclick=()=>pick('image/*',async f=>{
+   const pic=await resizeImage(f,512)
+   if(refresh.isConnected&&modal.open){
+     choosePic(pic)
+     for(const btn of $('#iconChoices').children)btn.setAttribute('aria-pressed','false')
+   }
  })
- $('#reset').onclick=()=>{delete draft.pic;delete draft.shot;delete draft.color;$('#style').value='';$('#reset').textContent='✓'}
  }
  function remove(out){
  undo=structuredClone(state);list().splice(i,1)
@@ -344,7 +469,8 @@ function settings(){
  const widgetRows=widgetOrder(p.widgetOrder).map(k=>
    `<div class="widget" data-widget="${k}" draggable="true" title="${hint}"><i aria-hidden="true"></i>${line(k,...widgetNames[k])}</div>`)
  const block=(s,...rows)=>`<h3>${s}</h3><div class="group">${rows.join('')}</div>`
- panel.innerHTML=heading(t('Настройки','Settings'))+block('Home for Safari '+release+' · '+(inExtension?t('Расширение','Extension'):t('Локальная страница','Local page')),
+ panel.innerHTML=heading(t('Настройки','Settings'))+block('Home for Safari '+release+' · '+(inExtension?t('Расширение','Extension'):standalone?t('Автономный режим','Standalone'):t('Локальная страница','Local page')),
+ ...(standalone||inExtension?['<a class="primary" href="homeforsafari://settings">'+t('Настройки приложения…','App settings…')+'</a>']:[]),
  line('lang','Язык','Language',{auto:t('Системный','System'),ru:'Русский',en:'English'}),
  line('theme','Тема','Theme',{auto:t('Системная','System'),light:t('Светлая','Light'),dark:t('Тёмная','Dark')}),
  line('siteLogos','Подбирать иконки для новых сайтов','Find icons for new sites'),
@@ -378,26 +504,8 @@ function settings(){
  link.href=URL.createObjectURL(new Blob([JSON.stringify(state)],{type:'application/json'}));link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000)
  }
  $('#restore').onclick=()=>pick('.json',async f=>{
- const data=JSON.parse(await f.text()),newPrefs={...initial}
- for(const [k,v] of Object.entries(initial)){
- const value=data.prefs[k]
- if(typeof value===typeof v&&(typeof v!=='string'||/^[a-zA-Z0-9]+$/.test(value)))newPrefs[k]=value
- }
- newPrefs.widgetOrder=widgetOrder(data.prefs.widgetOrder)
- if(!Object.hasOwn(engines,newPrefs.engine))newPrefs.engine='Google'
- function clean(a,nested=false){
- return a.map(x=>{
- const name=String(x.name).slice(0,120)
- if(x.items&&!nested)return {name,items:clean(x.items,true)}
- const y={name,url:address(x.url)}
- if(/^#[\da-f]{6}$/i.test(x.color))y.color=x.color
- if(Object.hasOwn(modes(),x.mode))y.mode=x.mode
- for(const k of ['pic','shot'])if(/^data:image\/(jpeg|png);base64,/.test(x[k]))y[k]=x[k]
- return y
- })
- }
- const items=clean(data.items)
- if(confirm(t('Заменить избранное и настройки?','Replace favorites and settings?'))){state={items,prefs:newPrefs};folder=null;save();settings();wallpaper()}
+ const restored=cleanState(JSON.parse(await f.text()))
+ if(confirm(t('Заменить избранное и настройки?','Replace favorites and settings?'))){state=restored;folder=null;save();settings();wallpaper()}
  })
  $('#import').onclick=()=>pick('.html,.htm',async f=>{
  const doc=document.createElement('template');doc.innerHTML=await f.text()
@@ -633,7 +741,7 @@ window.addEventListener('storage',e=>{
  if(e.key!==key)return
  const incoming=parseState(e.newValue)
  if(!incoming)return
- state=incoming;folder=null;panel.hidden=true;modal.close();render();wallpaper()
+ state=incoming;folder=null;panel.hidden=true;modal.close();render();wallpaper();refreshState()
 })
 // A toolbar update writes the extension backup. Keep open start pages in sync.
 globalThis.browser?.storage?.onChanged?.addListener((changes,area)=>{
@@ -653,10 +761,102 @@ globalThis.browser?.storage?.onChanged?.addListener((changes,area)=>{
    drawLogos()
  }
 })
+function cleanState(data){
+ const newPrefs={...initial}
+ for(const [k,v] of Object.entries(initial)){
+ const value=data.prefs[k]
+ if(typeof value===typeof v&&(typeof v!=='string'||/^[a-zA-Z0-9]+$/.test(value)))newPrefs[k]=value
+ }
+ newPrefs.widgetOrder=widgetOrder(data.prefs.widgetOrder)
+ if(!Object.hasOwn(engines,newPrefs.engine))newPrefs.engine='Google'
+ function clean(a,nested=false){
+ return a.map(x=>{
+ const name=String(x.name).slice(0,120)
+ if(x.items&&!nested)return {name,items:clean(x.items,true)}
+ const y={name,url:address(x.url)}
+ if(/^#[\da-f]{6}$/i.test(x.color))y.color=x.color
+ if(Object.hasOwn(modes(),x.mode))y.mode=x.mode
+ for(const k of ['pic','shot'])if(/^data:image\/(jpeg|png);base64,/.test(x[k]))y[k]=x[k]
+ return y
+ })
+ }
+ const items=clean(data.items)
+ return {items,prefs:newPrefs}
+}
+// The host app opens a paired URL once. Remove the fragment before rendering;
+// Safari's homepage remains the same loopback URL on subsequent launches.
+const standalone=window.standalone===true&&location.origin==='http://127.0.0.1:49173'
+const launch=new URLSearchParams(standalone?location.hash.slice(1):'')
+let access='',revision=null,writing=Promise.resolve(),pendingWrites=0,checking=false
+if(standalone){
+ try{
+   access=launch.get('key')||localStorage.getItem('home-local-access')||''
+   if(launch.has('key'))localStorage.setItem('home-local-access',access)
+ }catch{}
+ if(location.hash)history.replaceState(null,'','/')
+}
+async function localPost(path,body){
+ if(!standalone||!access)throw Error('pair')
+ const response=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-Home-Request':access},
+   credentials:'omit',redirect:'error',body:JSON.stringify(body),signal:AbortSignal.timeout(path==='/scan'?100000:path==='/asset'?30000:12000)})
+ if(!response.ok)throw Error('local')
+ return response.json()
+}
+function sharedMessage(message){
+ return standalone?localPost('/state',message):extensionState(message)
+}
+function storeShared(text){
+ if(revision===null)return
+ pendingWrites++
+ writing=writing.then(async()=>{
+   if(revision===null)return
+   const response=await sharedMessage({op:'save',revision,state:text})
+   if(response?.error||!response?.revision)throw Error(response?.error)
+   revision=response.revision
+ }).catch(error=>{
+   revision=null
+   notice(error.message==='conflict'?t('Другая вкладка изменила избранное. Скачайте копию перед обновлением страницы.','Another tab changed favorites. Export a copy before reloading.'):t('Сохранено только в браузере. Проверьте приложение.','Saved in the browser only. Check the app.'))
+ }).finally(()=>pendingWrites--)
+}
+async function refreshState(first=false){
+ if(!standalone&&!(inExtension&&globalThis.browser?.runtime?.id))return
+ if(checking||pendingWrites||(!first&&(document.hidden||modal.open||!panel.hidden||drag!=null||revision===null)))return
+ checking=true
+ const before=revision
+ try{
+   const result=await sharedMessage({op:'load',revision:revision||''})
+   if(!result||result.error||typeof result.revision!=='string')throw Error('unavailable')
+   if(before!==revision||pendingWrites||(!first&&(modal.open||!panel.hidden)))return
+   if(result.state){
+     const incoming=cleanState(JSON.parse(result.state))
+     revision=result.revision
+     state=incoming
+     const text=JSON.stringify(state)
+     if(localStorage.getItem(key)!==text)localStorage.setItem(key,text)
+     if(first||before!==revision)persistMirror(text)
+     if(!first){folder=null;render();wallpaper()}
+   }else{
+     revision=result.revision
+     if(first&&!revision&&localStorage.getItem(key))storeShared(JSON.stringify(state))
+   }
+ }catch{
+   if(first)notice(t('Нет связи с приложением. Нажмите «Открыть в Safari» в приложении Home for Safari.','Click Open in Safari in the Home for Safari app.'))
+ }finally{checking=false}
+}
 async function start(){
  await loadState()
+ await refreshState(true)
+ if(standalone||inExtension){
+   window.addEventListener('focus',()=>refreshState())
+   document.addEventListener('visibilitychange',()=>refreshState())
+   setInterval(()=>refreshState(),10000)
+ }
 render();setInterval(clock,10000)
 if(window.hasAerial)wallpaper()
+if(standalone&&!access){
+ modal.innerHTML=heading(t('Подключение','Connect'))+'<p>'+t('В приложении Home for Safari нажмите «Открыть в Safari».','Click Open in Safari in the Home for Safari app.')+ '</p><a class="primary" href="homeforsafari://settings">'+t('Открыть приложение','Open app')+'</a>'
+ modal.showModal();$('dialog .close').onclick=()=>modal.close()
+}
 cachedAsset().then(file=>{if(file&&!custom&&!shared&&!window.hasAerial){custom=file;wallpaper()}}).catch(()=>{})
 if(inExtension){
  refreshWallpaper()

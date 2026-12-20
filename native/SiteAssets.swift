@@ -79,7 +79,11 @@ final class SiteAssets: NSObject, URLSessionTaskDelegate {
               let url = URL(string:raw) else {throw URLError(.badURL)}
         let page = request["op"] as? String == "sitePage"
         let style = request["op"] as? String == "siteStyle"
-        let scope=SiteAssets(origin:origin,asset:!page)
+        let links = request["op"] as? String == "styleLinks"
+        let scope=SiteAssets(origin:origin,asset:!page && !links)
+        if links {
+            guard url.host==origin.host,url.scheme==origin.scheme,["js","mjs"].contains(url.pathExtension.lowercased()) else{throw URLError(.badURL)}
+        }
         guard scope.accepts(origin), scope.accepts(url),
               !page || (url.path == "/" && url.query == nil) else {throw URLError(.badURL)}
         let config = URLSessionConfiguration.ephemeral
@@ -87,12 +91,12 @@ final class SiteAssets: NSObject, URLSessionTaskDelegate {
         config.httpCookieStorage = nil
         config.urlCredentialStorage = nil
         config.urlCache = nil
-        config.timeoutIntervalForRequest = 5
-        config.timeoutIntervalForResource = 8
+        config.timeoutIntervalForRequest = 15
+        config.timeoutIntervalForResource = 25
         let session = URLSession(configuration:config, delegate:scope, delegateQueue:nil)
         defer { session.invalidateAndCancel() }
         var req = URLRequest(url:url)
-        req.setValue(page ? "text/html,application/xhtml+xml" : (style ? "text/css" : "image/*"), forHTTPHeaderField:"Accept")
+        req.setValue(links ? "text/javascript,application/javascript" : page ? "text/html,application/xhtml+xml" : (style ? "text/css" : "image/*"), forHTTPHeaderField:"Accept")
         let (bytes,response) = try await session.bytes(for:req)
         // Some public error pages include the normal site header. Inspect only
         // the HTML already returned, without credentials or follow-up authentication.
@@ -101,7 +105,9 @@ final class SiteAssets: NSObject, URLSessionTaskDelegate {
               let finalURL = http.url, scope.accepts(finalURL) else {throw URLError(.badServerResponse)}
         let type = http.mimeType?.lowercased() ?? ""
         let limit = page ? 2*1024*1024 : 480*1024
-        if page {
+        if links {
+            guard ["text/javascript","application/javascript","application/x-javascript"].contains(type) else{throw URLError(.cannotDecodeContentData)}
+        } else if page {
             guard ["text/html","application/xhtml+xml"].contains(type) else {throw URLError(.cannotDecodeContentData)}
         } else if style {
             guard type=="text/css" else {throw URLError(.cannotDecodeContentData)}
@@ -112,12 +118,19 @@ final class SiteAssets: NSObject, URLSessionTaskDelegate {
         var data = Data()
         for try await byte in bytes {
             if data.count == limit {
-                if page || style { break }
+                if page || style || links { break }
                 throw URLError(.dataLengthExceedsMaximum)
             }
             data.append(byte)
         }
         guard !data.isEmpty else {throw URLError(.zeroByteResource)}
+        if links {
+            // Return literal CSS paths only. Never execute site code or expose its source.
+            let text=String(decoding:data,as:UTF8.self)
+            let regex=try NSRegularExpression(pattern:#"(?i)["']((?:/|[.]{1,2}/)?[a-z0-9_./-]{1,512}[.]css)(?=[?"'])"#)
+            let paths=regex.matches(in:text,range:NSRange(text.startIndex...,in:text)).prefix(12).map{(text as NSString).substring(with:$0.range(at:1))}
+            return ["paths":paths]
+        }
         if page {data=try compactPage(data)}
         return ["bytes":data.base64EncodedString(),"type":type,"url":finalURL.absoluteString]
     }

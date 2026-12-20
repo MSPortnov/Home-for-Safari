@@ -39,6 +39,12 @@ final class Handler: NSObject, NSExtensionRequestHandling {
         let item=context.inputItems.first as? NSExtensionItem
         let request=item?.userInfo?[SFExtensionMessageKey] as? [String:Any] ?? [:]
         let reply=NSExtensionItem()
+        if let message=request as? [String:String],let op=message["op"],["load","save"].contains(op) {
+            let response=(try? SettingsStore().reply(message)) ?? ["error":"storage"]
+            reply.userInfo=[SFExtensionMessageKey:response]
+            context.completeRequest(returningItems:[reply])
+            return
+        }
         if let op = request["op"] as? String, ["sitePage","siteImage","siteStyle"].contains(op) {
             Task {
                 let value = (try? await SiteAssets.fetch(request)) ?? ["error":"asset"]

@@ -7,4 +7,6 @@
 <string>/Library/Application Support/Home for Safari/Start/aerial.jpg</string>
 <string>/Library/Application Support/Home for Safari/Start/aerial.mp4</string>
 </array>
+<key>com.apple.security.temporary-exception.files.home-relative-path.read-write</key>
+<array><string>/Library/Application Support/Home for Safari/Sync/</string></array>
 </dict></plist>

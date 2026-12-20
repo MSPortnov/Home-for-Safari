@@ -211,60 +211,19 @@ const add=$('#add'),update=$('#update'),select=$('select'),statusLine=$('small')
 let russian=navigator.language.startsWith('ru')
 const t=(ru,en)=>russian?ru:en
 const entries=state=>state?.items.flatMap(item=>item.items||[item])||[]
+let storeRevision=null
 async function readState(){
+ if(globalThis.browser?.runtime?.id){
+   try{
+     const reply=await extensionState({op:'load',revision:''})
+     if(typeof reply?.revision==='string'){
+       storeRevision=reply.revision
+       if(reply.state)return JSON.parse(reply.state)
+     }
+   }catch{}
+ }
  const data=await storage.get(key)
  return data[key]?JSON.parse(data[key]):defaults()
-}
-// Merge the live header with the public home page. A slow favicon must not
-// block selection or replace the user's selection when it finally arrives.
-function liveQueue(page,live){
- const {artwork=[],pairs=[],ranks=[]}=live||{}
- const candidates=artwork.map(raw=>/^data:image\/(?:png|webp|jpeg|gif|avif|x-icon|vnd.microsoft.icon|svg\+xml);base64,[a-z0-9+/=]+$/i.test(raw)?raw:siteURL(raw,page.href,page.origin))
- const queue=pairs.filter(([i,j])=>candidates[i]&&candidates[j]).map(([i,j,frames])=>[{word:candidates[i],badge:candidates[j],frames},180])
- const layers=new Set(pairs.map(pair=>pair[1]))
- candidates.forEach((value,i)=>{if(value&&!layers.has(i))queue.push([value,[70,95,130,150,160][ranks[i]]??140])})
- return queue
-}
-async function findOptions(page,tabId,offer,active){
- const queue=[]
- const brand=brands[host(page)]
- if(brand?.[4])queue.push([brand[4],125])
- else if(brand?.[2]){
-   const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+(brand[3]||'0 0 100 100')+'">'+brand[2]+'</svg>'
-   queue.push([new Blob([svg],{type:'image/svg+xml'}),125])
- }
- const seen=new Set()
- async function scan(entries){
-   async function worker(){
-     while(active()&&entries.length){
-       const [candidate,priority]=entries.shift()
-       if(seen.has(candidate))continue
-       seen.add(candidate)
-       try{
-         const result=await decodeCandidate(page.origin,candidate)
-         if(!active()||result.ratio<.35||result.ratio>24)continue
-         const quality=iconQuality(result.width,result.height,priority)
-         const rank=quality.rank+(candidate.word||candidate.icon?950:priority>=125?420:0)
-         offer({...result,rank})
-       }catch{}
-     }
-   }
-   await Promise.all([worker(),worker()])
- }
- async function read(func){
-   try{
-     const [frame]=await browser.scripting.executeScript({target:{tabId},func,args:[page.origin]})
-     if(frame?.result==null)return false
-     const entries=func===loadedHeader
-       ?frame.result.filter(pic=>typeof pic==='string'&&pic.startsWith('data:image/png;base64,')).map(pic=>[pic,170])
-       :liveQueue(page,frame.result)
-     await scan(entries)
-     return true
-   }catch{return false}
- }
- const [header,live]=await Promise.all([read(loadedHeader),read(activeArtwork),scan(queue),siteCandidates(page.origin).then(scan).catch(()=>{})])
- return header||live
-
 }
 async function menu(){
  const [tab]=await browser.tabs.query({active:true,currentWindow:true})
@@ -362,6 +321,10 @@ async function menu(){
          const target=entries(latest).find(item=>item.url===url)
          if(!target)throw Error('removed')
          target.pic=pic
+         if(storeRevision!==null){
+           const reply=await extensionState({op:'save',revision:storeRevision,state:JSON.stringify(latest)})
+           if(!reply?.revision||reply.error)throw Error('storage')
+         }
          await storage.set({[key]:JSON.stringify(latest),lastIconUpdate:{url,time:Date.now()}})
          reset(t('Иконка обновлена.','Icon updated.'))
        }catch{

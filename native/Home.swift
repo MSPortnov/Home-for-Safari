@@ -1,17 +1,30 @@
 import Combine
-import UniformTypeIdentifiers
+// Command Line Tools may lack the SwiftUI State macro plugin. Use the property wrapper.
 typealias ViewState<T> = SwiftUI.State<T>
 import SwiftUI
 import SafariServices
+import Carbon
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender:NSApplication) -> Bool { false }
+}
 
 @main struct Home: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+    private let app=Standalone()
+    private let loginLaunch = NSAppleEventManager.shared().currentAppleEvent?
+        .paramDescriptor(forKeyword:AEKeyword(keyAEPropData))?.enumCodeValue == OSType(keyAELaunchedAsLogInItem)
+
     var body: some Scene {
-        Window("Home for Safari", id:"home") { Setup() }
+        WindowGroup("Home for Safari", id:"home") { Setup(app:app) }
             .windowResizability(.contentSize)
+            .defaultLaunchBehavior(loginLaunch ? .suppressed : .presented)
+            .commands { CommandGroup(replacing:.newItem) {} }
     }
 }
 
 struct Setup: View {
+    @ObservedObject var app:Standalone
     private let dir = FileManager.default.urls(for:.applicationSupportDirectory,in:.userDomainMask)[0].appendingPathComponent("Home for Safari/Start")
     private var page: URL { dir.appendingPathComponent("index.html") }
     private var clip: URL { dir.appendingPathComponent("aerial.mp4") }
@@ -49,7 +62,9 @@ struct Setup: View {
         }.padding(26).frame(width:540)
         .onAppear { install(); refreshChoices() }
         .onOpenURL { url in
-            if url.scheme=="homeforsafari",url.host=="wallpapers" {openGallery()}
+            guard url.scheme=="homeforsafari",["settings","wallpapers"].contains(url.host ?? "") else{return}
+            NSApp.activate()
+            if url.host=="wallpapers" {openGallery()}
         }
         .sheet(isPresented:$gallery){picker}
         .onReceive(timer){_ in sync()}
@@ -129,23 +144,25 @@ struct Setup: View {
         }
     }
     private var instructions: some View {
-            GroupBox {
-                VStack(alignment:.leading,spacing:12) {
-                    Text(tr("1. Домашняя страница","1. Homepage")).font(.headline)
-                    Text(tr("Откройте страницу. В Safari → Настройки → Основные нажмите «Текущая страница». Для новых окон и вкладок выберите домашнюю страницу.","Open the page. In Safari → Settings → General choose Set to Current Page. Set new windows and tabs to Homepage."))
+        GroupBox {
+            VStack(alignment:.leading,spacing:9) {
+                Toggle(tr("Автономный режим без расширения","Standalone mode without extension"),isOn:Binding(get:{app.enabled},set:app.mode)).font(.headline)
+                if app.enabled {
+                    Text(tr("Откройте «Избранное». В Safari → Настройки → Основные задайте текущую страницу для домашней страницы, новых окон и вкладок.","Open Favorites. In Safari → Settings → General set the current page as the homepage, then choose Homepage for new windows and tabs."))
                     HStack {
-                        Button(tr("Открыть в Safari","Open in Safari")){
-                            if let safari=NSWorkspace.shared.urlForApplication(withBundleIdentifier:"com.apple.Safari") {
-                                NSWorkspace.shared.open([page],withApplicationAt:safari,configuration:NSWorkspace.OpenConfiguration())
-                            }
-                        }.buttonStyle(.borderedProminent)
+                        Button(tr("Открыть в Safari","Open in Safari")){app.open()}.buttonStyle(.borderedProminent)
                         Button(tr("Скопировать адрес","Copy address")){
                             NSPasteboard.general.clearContents()
-                            NSPasteboard.general.setString(page.absoluteString,forType:.string)
+                            NSPasteboard.general.setString(LocalServer.home.absoluteString,forType:.string)
                         }
-                    }.disabled(!ready)
-                }.frame(maxWidth:.infinity,alignment:.leading).padding(10)
-            }
+                    }.disabled(!app.online)
+                }else{Text(tr("Включите Home for Safari в настройках расширений Safari.","Enable Home for Safari in Safari extension settings."))}
+                Toggle(tr("Запускать при входе в macOS","Open at login"),isOn:Binding(get:{app.login},set:app.setLogin))
+                Toggle(tr("Синхронизация через iCloud Drive","Sync via iCloud Drive"),isOn:Binding(get:{app.cloud},set:app.setCloud))
+                if !app.cloudStatus.isEmpty{Text(app.cloudStatus).font(.caption).foregroundStyle(.secondary)}
+                if !app.notice.isEmpty{Text(app.notice).font(.caption).foregroundStyle(.orange)}
+            }.frame(maxWidth:.infinity,alignment:.leading).padding(8)
+        }
     }
     private var options: some View {
             GroupBox {
@@ -165,7 +182,8 @@ struct Setup: View {
     }
     private var footer: some View {
             HStack {
-                Text(tr("Дополнительно","Optional")).foregroundStyle(.secondary)
+                Button(tr("Завершить","Quit")){NSApp.terminate(nil)}
+                Button(tr("Локальный HTML","Local HTML")){app.open(page)}
                 Spacer()
                 Button(tr("Настройки расширения Safari","Safari extension settings")){
                     SFSafariApplication.showPreferencesForExtension(withIdentifier:"ru.mportnov.HomeForSafari.Extension"){err in

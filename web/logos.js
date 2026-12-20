@@ -38,7 +38,8 @@ function inlineLogo(svg,doc){
    if(depth>32)return
    for(const a of source.attributes){
      if(!attrs.has(a.name)||(/url\s*\(/i.test(a.value)&&!/^url\(#[\w.-]+\)$/.test(a.value)))continue
-     target.setAttribute(a.name,a.value)
+     const fallback=/^(fill|stroke)$/.test(a.name)&&a.value.match(/^var\(\s*--[\w-]+\s*,\s*(#[\da-f]{3,8}|[a-z]+)\s*\)$/i)
+     target.setAttribute(a.name,fallback?fallback[1]:a.value)
    }
    for(const node of source.childNodes){
      if(node.nodeType===3&&['text','tspan'].includes(source.localName))target.append(node.textContent)
@@ -172,8 +173,10 @@ function logoCandidates(html,base,origin,sheets=[]){
    const context=[img,img.parentElement,img.parentElement?.parentElement]
    const description=context.map(n=>[n?.id,n?.getAttribute('class'),n?.getAttribute('aria-label')].join(' ')).join(' ')+' '+[img.alt,src,img.querySelector('use')?.getAttribute('href')].join(' ')
    const header=img.closest('header,nav,[role=banner],a[href="/"]')
-   const named=/logo|логотип|wordmark/i.test(description)
-   if(!named&&img.getAttribute('itemprop')!=='logo'&&!(header&&img.closest('a[href="/"]')&&logoShape(img)>1.65))continue
+   const logoPaint=img.localName==='svg'&&img.querySelector('[fill*="logo" i],[stroke*="logo" i],[style*="--logo" i]')
+   const named=logoPaint||/logo|логотип|wordmark/i.test(description)||
+      (header&&host(origin).split('.')[0].length>=3&&img.alt?.trim().toLowerCase()===host(origin).split('.')[0])
+   if(!named&&!(header&&img.localName==='svg'&&logoShape(img)>=2.5&&img.querySelector('path')&&!img.closest('button'))&&img.getAttribute('itemprop')!=='logo'&&!(header&&img.closest('a[href="/"]')&&logoShape(img)>1.65))continue
    if(img.closest('footer,article')&&!header)continue
    let score=header?116:103
    if(/desktop|wordmark|horizontal|full[-_]?logo/i.test(description))score+=15
@@ -185,15 +188,18 @@ function logoCandidates(html,base,origin,sheets=[]){
        const combined=combinedMark(icon,img,styles.join('}'))
        if(combined)add(combined,score+30)
      }
-     if(icon&&named&&header&&logoShape(img)>=1.65){
-       const layer=img.parentElement.querySelector('img')
+     if(icon&&named&&logoShape(img)>=1.65){
+       const layer=img.parentElement?.querySelector('img')
        const src=layer?.getAttribute('srcset')?.split(',').pop().trim().split(/\s+/)[0]||layer?.getAttribute('src')
        const badge=siteURL(src,path,origin)
        if(badge&&/poster|layer|sprite/i.test([src,layer.className,layer.parentElement.className].join(' ')))add({word:icon,badge,frames:Number(layer.style.animationTimingFunction.match(/steps\(\s*(\d+)/i)?.[1])},score+60)
      }
      add(icon,score)
    }
-   else add(src,score)
+   else {
+     add(src,score)
+     if(named)for(const part of (img.getAttribute('srcset')||'').split(',').slice(0,4))add(part.trim().split(/\s+/)[0],score)
+   }
  }
  for(const link of doc.querySelectorAll('link[href]')){
    const rel=link.getAttribute('rel')?.toLowerCase().split(/\s+/)||[]
@@ -210,10 +216,10 @@ function logoCandidates(html,base,origin,sheets=[]){
  return [...found].sort((a,b)=>b[1]-a[1]).slice(0,8)
 }
 async function siteAsset(origin,url,page,style=false){
- if(inExtension){
+ if(inExtension||window.standalone){
    const msg={op:page?'sitePage':style?'siteStyle':'siteImage',origin,url}
-   const runtime=browser.runtime
-   const response=runtime.sendNativeMessage
+   const runtime=globalThis.browser?.runtime
+   const response=window.standalone?await localPost("/asset",msg):runtime.sendNativeMessage
      ?await runtime.sendNativeMessage('ru.mportnov.HomeForSafari',msg)
      :await runtime.sendMessage({aerialRequest:msg})
    if(!response?.bytes||!siteURL(response.url,origin,origin))throw Error('asset')
@@ -235,6 +241,33 @@ async function siteAsset(origin,url,page,style=false){
  }finally{await reader.cancel()}
  if(!page&&!style&&remaining<0)throw Error('size')
  return {blob:new Blob(pieces,{type:response.headers.get('Content-Type')||''}),url}
+}
+// Explicit editor searches can inspect styles loaded by a login or theme script.
+async function tabStyles(markup,source,active,scan){
+ const tree=document.createElement('template')
+ tree.innerHTML=markup
+ const origin=source.origin
+ const base=siteURL(tree.content.querySelector('base[href]')?.getAttribute('href'),source.href,origin)||source.href
+ const urls=new Set()
+ async function sheet(raw){
+   const url=siteURL(raw,base,origin)
+   if(!active()||!url||urls.has(url)||urls.size>=8)return
+   urls.add(url)
+   try{
+     const css=await siteAsset(origin,url,false,true)
+     if(!active()||!css.blob.type.startsWith('text/css'))return
+     const entries=logoCandidates('',source.href,origin,[{url:css.url,text:await css.blob.text()}])
+     await scan(entries.filter(([,score])=>score>=80),origin)
+   }catch{}
+ }
+ const links=[...tree.content.querySelectorAll('link[rel~="stylesheet" i][href]')].map(n=>n.getAttribute('href'))
+ const scripts=[...tree.content.querySelectorAll('script[src]')].map(n=>siteURL(n.getAttribute('src'),base,origin))
+   .filter(url=>url&&new URL(url).origin===origin&&/(?:login|theme|signin|branding|header)[^/]*[.]m?js$/i.test(new URL(url).pathname))
+ const tasks=links.slice(0,5).map(sheet)
+ for(const url of [...new Set(scripts)].slice(0,2)){
+   tasks.push(localPost('/asset',{op:'styleLinks',origin,url}).then(({paths})=>Promise.all(paths.map(sheet))).catch(()=>{}))
+ }
+ await Promise.all(tasks)
 }
 async function siteCandidates(origin){
  let html='',base=origin+'/'
@@ -360,4 +393,73 @@ async function joinLayers(origin,{word,badge,frames}){
  }
  ctx.drawImage(b,left,top,w,h,0,a.height*.07,width,a.height*.86)
  return resizeImage(await new Promise(resolve=>canvas.toBlob(resolve)),512,true)
+}
+
+function extensionState(message){
+ const runtime=browser.runtime
+ return runtime.sendNativeMessage?runtime.sendNativeMessage('ru.mportnov.HomeForSafari',message):runtime.sendMessage({aerialRequest:message})
+}
+// Merge the live header with the public home page. A slow favicon must not
+// block selection or replace the user's selection when it finally arrives.
+function liveQueue(page,live){
+ const {artwork=[],pairs=[],ranks=[]}=live||{}
+ const candidates=artwork.map(raw=>/^data:image\/(?:png|webp|jpeg|gif|avif|x-icon|vnd.microsoft.icon|svg\+xml);base64,[a-z0-9+/=]+$/i.test(raw)?raw:siteURL(raw,page.href,page.origin))
+ const queue=pairs.filter(([i,j])=>candidates[i]&&candidates[j]).map(([i,j,frames])=>[{word:candidates[i],badge:candidates[j],frames},180])
+ const layers=new Set(pairs.map(pair=>pair[1]))
+ candidates.forEach((value,i)=>{if(value&&!layers.has(i))queue.push([value,[70,95,130,150,160][ranks[i]]??140])})
+ return queue
+}
+async function findOptions(page,tabId,offer,active,background){
+ const queue=[]
+ const brand=brands[host(page)]
+ if(brand?.[4])queue.push([brand[4],125])
+ else if(brand?.[2]){
+   const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+(brand[3]||'0 0 100 100')+'">'+brand[2]+'</svg>'
+   queue.push([new Blob([svg],{type:'image/svg+xml'}),125])
+ }
+ const seen=new Set()
+ async function scan(entries,origin=page.origin){
+   async function worker(){
+     while(active()&&entries.length){
+       const [candidate,priority]=entries.shift()
+       if(seen.has(candidate))continue
+       seen.add(candidate)
+       try{
+         const result=await decodeCandidate(origin,candidate)
+         if(!active()||result.ratio<.35||result.ratio>24)continue
+         const quality=iconQuality(result.width,result.height,priority)
+         const rank=quality.rank+(candidate.word||candidate.icon?950:priority>=125?420:0)
+         offer({...result,rank})
+       }catch{}
+     }
+   }
+   await Promise.all([worker(),worker()])
+ }
+ async function read(func){
+   try{
+     const [frame]=await browser.scripting.executeScript({target:{tabId},func,args:[page.origin]})
+     if(frame?.result==null)return false
+     const entries=func===loadedHeader
+       ?frame.result.filter(pic=>typeof pic==='string'&&pic.startsWith('data:image/png;base64,')).map(pic=>[pic,170])
+       :liveQueue(page,frame.result)
+     await scan(entries)
+     return true
+   }catch{return false}
+ }
+ if(tabId==null){
+   const late=background?.then(({url,markup="",rendered})=>{
+     if(!active()||(!markup&&!rendered))return
+     const source=new URL(url)
+     return Promise.all([
+       rendered&&scan(logoCandidates(rendered,source.href,source.origin).filter(([,score])=>score>=80),source.origin),
+       markup&&scan(logoCandidates(markup,source.href,source.origin),source.origin),
+       markup&&tabStyles(markup,source,active,scan)
+     ])
+   }).catch(()=>{})
+   await Promise.all([late,scan(queue),siteCandidates(page.origin).then(scan).catch(()=>{})])
+   return true
+ }
+ const [header,live]=await Promise.all([read(loadedHeader),read(activeArtwork),scan(queue),siteCandidates(page.origin).then(scan).catch(()=>{})])
+ return header||live
+
 }

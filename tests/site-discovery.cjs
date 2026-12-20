@@ -42,6 +42,26 @@ const assert=require('node:assert/strict')
  await page.waitForSelector('.tile:last-child .mark img',{timeout:3000})
  await page.reload()
  await page.waitForSelector('.tile:last-child .mark img',{timeout:3000})
+ const themed=await page.evaluate(async()=>{
+   const page=new URL('http://device.invalid:8080/start/')
+   const requests=[],found=[]
+   localPost=async(path,msg)=>{
+     requests.push(msg.url)
+     return {paths:['/themes/login.css']}
+   }
+   siteAsset=async(origin,url)=>({url,blob:new Blob(['.logo{background:url("img/icon_logo_device.svg?12")}'],{type:'text/css'})})
+   await tabStyles('<script src="js/login.js?v=2"></script><script src="https://other.invalid/theme.js"></script>',page,()=>true,entries=>found.push(...entries.map(([url])=>url)))
+   return {requests,found}
+ })
+ assert.deepEqual(themed.requests,['http://device.invalid:8080/start/js/login.js?v=2'])
+ assert(themed.found.includes('http://device.invalid:8080/themes/img/icon_logo_device.svg?12'))
+ const paint=await page.evaluate(async()=>{
+   const base='https://shop.invalid'
+   const html='<svg viewBox="0 0 220 50"><path fill="var(--logo-color, white)" d="M0 0h220v50H0z"/></svg>'
+   const [word]=logoCandidates(html,base,base)[0]
+   return [(await word.text()).includes('fill="white"'),(await decodeCandidate(base,word)).width]
+ })
+ assert.deepEqual(paint,[true,512])
  assert.deepEqual(errors,[])
  console.log('Redirect, matching static host, linked CSS and embedded SVG passed')
  }finally{await b.close()}
