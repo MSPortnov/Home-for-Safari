@@ -5,7 +5,8 @@ import Network
 // Only bundled web assets and the two prepared Aerial files are served.
 final class LocalServer: @unchecked Sendable {
     static let authority = "127.0.0.1:49173"
-    static let home = URL(string:"http://"+authority+"/")!
+    static let baseURL = URL(string:"http://"+authority+"/")!
+    static let home = baseURL.appendingPathComponent("index.html")
     private let queue = DispatchQueue(label:"HomeForSafari.loopback")
     let key:String
     let store:SettingsStore
@@ -97,11 +98,23 @@ final class LocalServer: @unchecked Sendable {
                 return
             }
             guard method=="GET" || method=="HEAD" else{self.fail(c,405);return}
-            let types=["/":"text/html; charset=utf-8","/index.html":"text/html; charset=utf-8","/style.css":"text/css","/icon.png":"image/png",
+            // Safari can keep a placeholder icon for the bare homepage URL.
+            if path=="/" {
+                let response="HTTP/1.1 302 Found\r\nLocation: /index.html\r\nCache-Control: no-store\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                c.send(content:Data(response.utf8),completion:.contentProcessed{_ in c.cancel()})
+                return
+            }
+            let types=["/index.html":"text/html; charset=utf-8","/style.css":"text/css","/icon.png":"image/png",
+                       "/home-32.png":"image/png","/favicon.ico":"image/x-icon","/apple-touch-icon.png":"image/png",
+                       "/apple-touch-icon-precomposed.png":"image/png",
                        "/app.js":"text/javascript","/logos.js":"text/javascript","/defaults.js":"text/javascript",
                        "/desktop.js":"text/javascript","/aerial.jpg":"image/jpeg","/aerial.mp4":"video/mp4"]
             guard let type=types[path] else{self.fail(c,404);return}
-            let name=path=="/" ? "index.html":String(path.dropFirst())
+            let name:String
+            switch path {
+            case "/apple-touch-icon-precomposed.png": name="apple-touch-icon.png"
+            default: name=String(path.dropFirst())
+            }
             let file=(path.hasPrefix("/aerial.") ? self.media:self.root).appendingPathComponent(name)
             do{
                 if name=="desktop.js" {
@@ -130,7 +143,8 @@ final class LocalServer: @unchecked Sendable {
             part=code==206 ? "Content-Range: bytes \(start)-\(end-1)/\(bytes.count)\r\n":"Content-Range: bytes */\(bytes.count)\r\n"
         }
         let policy="default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
-        let header="HTTP/1.1 \(code) \(code==200 ? "OK":code==206 ? "Partial Content":"Error")\r\nContent-Type: \(type)\r\nContent-Length: \(end-start)\r\n\(part)Accept-Ranges: bytes\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nCross-Origin-Resource-Policy: same-origin\r\nContent-Security-Policy: \(policy)\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n"
+        let cache=(type=="image/png" || type=="image/x-icon") ? "public, max-age=86400" : "no-store"
+        let header="HTTP/1.1 \(code) \(code==200 ? "OK":code==206 ? "Partial Content":"Error")\r\nContent-Type: \(type)\r\nContent-Length: \(end-start)\r\n\(part)Accept-Ranges: bytes\r\nCache-Control: \(cache)\r\nReferrer-Policy: no-referrer\r\nCross-Origin-Resource-Policy: same-origin\r\nContent-Security-Policy: \(policy)\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n"
         c.send(content:Data(header.utf8),completion:.contentProcessed{ error in
             guard error==nil,!head,start<end else{c.cancel();return}
             c.send(content:bytes[start..<end],completion:.contentProcessed{_ in c.cancel()})

@@ -4,16 +4,16 @@
 
 Make your favorite sites the first thing you see in a new Safari tab. Choose full site logos, rearrange widgets and use a Mac video wallpaper. The page runs locally and opens offline. Visiting websites and fetching new logos requires a network connection.
 
-## Download 0.2.13
+## Download 0.2.14
 
 Both builds require **macOS 15 or later**. Choose ** → About This Mac** and check the chip or processor.
 
 | Your Mac | Download |
 | --- | --- |
-| Apple silicon (M1 or later) | [Apple silicon ZIP (arm64)](https://github.com/MSPortnov/Home-for-Safari/releases/download/v0.2.13/Home-for-Safari-0.2.13-macOS-arm64.zip) |
-| Intel | [Intel ZIP (x86_64)](https://github.com/MSPortnov/Home-for-Safari/releases/download/v0.2.13/Home-for-Safari-0.2.13-macOS-x86_64.zip) |
+| Apple silicon (M1 or later) | [Apple silicon ZIP (arm64)](https://github.com/MSPortnov/Home-for-Safari/releases/download/v0.2.14/Home-for-Safari-0.2.14-macOS-arm64.zip) |
+| Intel | [Intel ZIP (x86_64)](https://github.com/MSPortnov/Home-for-Safari/releases/download/v0.2.14/Home-for-Safari-0.2.14-macOS-x86_64.zip) |
 
-[Release notes and SHA-256 checksums](https://github.com/MSPortnov/Home-for-Safari/releases/tag/v0.2.13). The Intel archive and its ad hoc signature have been verified. The app has not yet been tested on an Intel Mac.
+[Release notes and SHA-256 checksums](https://github.com/MSPortnov/Home-for-Safari/releases/tag/v0.2.14). Existing homepages without `index.html` redirect automatically when you open a new tab.
 
 ## Install
 
@@ -22,7 +22,7 @@ Standalone mode works without Xcode, a paid developer membership or a Safari ext
 1. Unzip the download, move **Home for Safari.app** to **Applications** and open it there.
 2. Enable **Standalone mode without extension** and **Open at login**. Approve the login item in System Settings if prompted.
 3. Click **Open in Safari** and wait for Favorites to load. Use this button the first time to pair Safari with the app.
-4. Keep Favorites active and open **Safari → Settings → General** (⌘,). Click **Set to Current Page**. The homepage address should be `http://127.0.0.1:49173/`.
+4. Keep Favorites active and open **Safari → Settings → General** (⌘,). Click **Set to Current Page**. The homepage address should be `http://127.0.0.1:49173/index.html`.
 5. Set both **New windows open with** and **New tabs open with** to **Homepage**. If the Home for Safari extension still controls new tabs, disable it under **Extensions**.
 6. Close the app window with the red button. Press **⌘T** in Safari to check that Favorites opens. The app continues running in the background without a menu bar icon.
 

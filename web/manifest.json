@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Home for Safari",
-  "version": "0.2.13",
+  "version": "0.2.14",
   "description": "Local favorites and Aerial backgrounds for new Safari tabs.",
   "browser_url_overrides": { "newtab": "index.html" },
   "permissions": ["activeTab", "scripting", "storage", "nativeMessaging"],

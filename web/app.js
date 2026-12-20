@@ -21,7 +21,7 @@ function notice(msg,restore=false){
  }
  timer=setTimeout(()=>el.hidden=true,5500)
 }
-const release='0.2.13'
+const release='0.2.14'
 const mirror=globalThis.browser?.storage?.local
 const snapshotKey='homeForSafariBackupV1'
 let lastWrite=Promise.resolve()
@@ -793,7 +793,7 @@ if(standalone){
    access=launch.get('key')||localStorage.getItem('home-local-access')||''
    if(launch.has('key'))localStorage.setItem('home-local-access',access)
  }catch{}
- if(location.hash)history.replaceState(null,'','/')
+ if(location.hash)history.replaceState(null,'',location.pathname)
 }
 async function localPost(path,body){
  if(!standalone||!access)throw Error('pair')

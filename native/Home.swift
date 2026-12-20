@@ -111,7 +111,7 @@ struct Setup: View {
     private func install(){
         do{
             try FileManager.default.createDirectory(at:dir,withIntermediateDirectories:true)
-            for name in ["index.html","icon.png","style.css","app.js","defaults.js","logos.js","desktop.js"] {
+            for name in ["index.html","icon.png","home-32.png","favicon.ico","apple-touch-icon.png","style.css","app.js","defaults.js","logos.js","desktop.js"] {
                 let dest=dir.appendingPathComponent(name)
                 if name=="desktop.js" && FileManager.default.fileExists(atPath:dest.path){continue}
                 let src=Bundle.main.resourceURL!.appendingPathComponent("web/"+name)

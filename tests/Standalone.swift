@@ -35,7 +35,7 @@ import AppKit
             guard ok else{print("Listener unavailable");exit(2)}
             Task { @MainActor in
                 do{
-                    let root=LocalServer.home
+                    let root=LocalServer.baseURL
                     var r=URLRequest(url:root.appendingPathComponent("aerial.mp4"))
                     r.setValue("bytes=1-2",forHTTPHeaderField:"Range")
                     let (data,response)=try await URLSession.shared.data(for:r)
@@ -48,7 +48,7 @@ import AppKit
                     try await Task.sleep(for:.seconds(1))
                     let test=try await web.callAsyncJavaScript("""
                         if(document.title!=='Избранное'||state.items[0].name!=='Synced')throw Error('load '+document.title+' '+document.body.innerText.slice(0,100))
-                        if(location.hash)throw Error('pairing URL')
+                        if(location.hash||location.pathname!=='/index.html')throw Error('pairing URL')
                         prefs().clock=true
                         save()
                         await writing
@@ -60,7 +60,7 @@ import AppKit
                     web.load(URLRequest(url:root))
                     try await Task.sleep(for:.seconds(1))
                     let result=try await web.callAsyncJavaScript("""
-                        if(!revision||!document.querySelector('time'))throw Error('reload')
+                        if(location.pathname!=='/index.html'||!revision||!document.querySelector('time'))throw Error('reload')
                         return 'Reload, two-way folder sync, byte ranges and auth passed'
                     """,arguments:[:],in:nil,contentWorld:.page)
                     print(result as Any)
