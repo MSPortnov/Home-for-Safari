@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>com.apple.security.network.client</key><true/>
+<key>com.apple.security.app-sandbox</key><true/>
+<key>com.apple.security.temporary-exception.files.home-relative-path.read-only</key>
+<array>
+<string>/Library/Application Support/Home for Safari/Start/aerial.jpg</string>
+<string>/Library/Application Support/Home for Safari/Start/aerial.mp4</string>
+</array>
+</dict></plist>

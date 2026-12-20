@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Home for Safari",
+  "version": "0.1.15",
+  "description": "Local favorites and Aerial backgrounds for new Safari tabs.",
+  "browser_url_overrides": { "newtab": "index.html" },
+  "permissions": ["activeTab", "scripting", "storage", "nativeMessaging"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "Home for Safari", "default_popup": "popup.html" },
+  "icons": { "128": "icon.png" }
+}
