@@ -2,3 +2,4 @@
 tests/** linguist-detectable=false
 build.sh linguist-detectable=false
 native/Icon.swift linguist-detectable=false
+*.html linguist-detectable=false
