@@ -21,7 +21,7 @@ function notice(msg,restore=false){
  }
  timer=setTimeout(()=>el.hidden=true,5500)
 }
-const release='0.1.15'
+const release='0.1.16'
 const mirror=globalThis.browser?.storage?.local
 const snapshotKey='homeForSafariBackupV1'
 let lastWrite=Promise.resolve()
@@ -33,6 +33,7 @@ function parseState(text){
    const valid=item=>item&&typeof item.name==='string'&&(Array.isArray(item.items)?item.items.every(valid):/^https?:\/\//i.test(item.url))
    if(!data.items.every(valid))return null
    data.prefs={...initial,...data.prefs}
+   data.prefs.widgetOrder=widgetOrder(data.prefs.widgetOrder)
    delete data.prefs.motion
    return data
  }catch{return null}
@@ -148,6 +149,16 @@ function autoLogos(){
 window.addEventListener('online',autoLogos)
 
 const dark=matchMedia('(prefers-color-scheme:dark)')
+// Reserve bottom space only where a fixed toolbar can cover the last row.
+// Layout offsets ignore the entrance animation and the current scroll position.
+function fitToolbar(){
+ const nav=$('nav'),main=$('main')
+ const last=grid.lastElementChild
+ const bottom=grid.offsetTop+grid.offsetHeight+(grid.offsetParent===main?main.offsetTop:0)
+ const overlap=last&&last.getBoundingClientRect().right>nav.offsetLeft
+ const reserve=overlap&&bottom>nav.offsetTop?innerHeight-nav.offsetTop+12:0
+ main.style.paddingBottom=reserve+'px'
+}
 function layout(){
  const p=prefs()
  root.dataset.theme=p.theme==='auto'?(dark.matches?'dark':'light'):p.theme
@@ -162,11 +173,65 @@ function clock(){
  if($('header p'))$('header p').textContent=now.toLocaleDateString(loc,{weekday:'long',month:'long',day:'numeric'})
 }
 const engines={Google:'https://google.com/search?q=',DuckDuckGo:'https://duckduckgo.com/?q=',Yandex:'https://ya.ru/search/?text='}
+function widgetOrder(value){
+ const keys=initial.widgetOrder
+ return Array.isArray(value)&&value.length===keys.length&&keys.every(k=>value.includes(k))?[...value]:[...keys]
+}
+function bindWidgetOrder(){
+ const rows=[...panel.querySelectorAll('.widget')]
+ let moving=null
+ function clear(){
+   for(const row of rows)row.classList.remove('moving','insert-before','insert-after')
+ }
+ function move(row,index){
+   const order=widgetOrder(prefs().widgetOrder)
+   const from=order.indexOf(row.dataset.widget)
+   if(from===index||index<0||index>=order.length)return
+   order.splice(index,0,...order.splice(from,1))
+   prefs().widgetOrder=order
+   const target=rows.find(item=>item.dataset.widget===order[index+1])
+   row.parentElement.insertBefore(row,target||panel.querySelector('[data-k="engine"]'))
+   save()
+ }
+ for(const row of rows){
+   row.ondragstart=e=>{
+     moving=row
+     e.dataTransfer.effectAllowed='move'
+     e.dataTransfer.setData('text/plain',row.dataset.widget)
+     row.classList.add('moving')
+   }
+   row.ondragover=e=>{
+     if(!moving)return
+     e.preventDefault()
+     e.dataTransfer.dropEffect='move'
+     for(const other of rows)other.classList.remove('insert-before','insert-after')
+     if(row!==moving)row.classList.add(row.offsetTop<moving.offsetTop?'insert-before':'insert-after')
+   }
+   row.ondrop=e=>{
+     if(!moving)return
+     e.preventDefault()
+     move(moving,prefs().widgetOrder.indexOf(row.dataset.widget))
+     moving=null
+     clear()
+   }
+   row.ondragend=()=>{moving=null;clear()}
+   row.onkeydown=e=>{
+     if(!e.altKey||!['ArrowUp','ArrowDown'].includes(e.key))return
+     e.preventDefault()
+     move(row,prefs().widgetOrder.indexOf(row.dataset.widget)+(e.key==='ArrowUp'?-1:1))
+     row.querySelector('input').focus()
+   }
+ }
+}
 function render(){
  layout()
  const p=prefs()
  root.lang=ru()?'ru':'en'
- $('header').innerHTML=folder?`<h1>${esc(folder.name)}</h1>`:(p.clock?'<time></time>':'')+(p.date?'<p></p>':'')+(p.search?`<form><input type="search" placeholder="${p.engine}" required><button>${icon('search')}</button></form>`:'')
+ const widgets={
+   clock:'<time></time>',date:'<p></p>',
+   search:`<form><input type="search" placeholder="${esc(p.engine)}" required><button aria-label="${t('Поиск','Search')}">${icon('search')}</button></form>`
+ }
+ $('header').innerHTML=folder?`<h1>${esc(folder.name)}</h1>`:widgetOrder(p.widgetOrder).filter(k=>p[k]).map(k=>widgets[k]).join('')
  clock()
  if($('header form'))$('header form').onsubmit=e=>{e.preventDefault();location.href=engines[p.engine]+encodeURIComponent($('header input').value)}
  grid.replaceChildren()
@@ -209,6 +274,7 @@ function render(){
  if(folder)$('.back').onclick=()=>{folder=null;render()}
  $('.add').onclick=()=>edit()
  $('.settings').onclick=settings
+ fitToolbar()
 }
 
 const choices=(values,current)=>Object.entries(values).map(([v,s])=>`<option value="${esc(v)}" ${v===current?'selected':''}>${s}</option>`).join('')
@@ -273,6 +339,10 @@ function settings(){
  let input=typeof v==='boolean'?`<input type="checkbox" ${v?'checked':''}>`:typeof v==='number'?`<input type="range" min="${opts[0]}" max="${opts[1]}" value="${v}">`:`<select>${choices(opts,v)}</select>`
  return `<label data-k="${k}">${t(a,b)}${typeof v==='number'?' '+v:''}${input}</label>`
  }
+ const widgetNames={clock:['Часы','Clock'],date:['Дата','Date'],search:['Поиск','Search']}
+ const hint=t('Перетащите строку, чтобы изменить порядок','Drag a row to change the order')
+ const widgetRows=widgetOrder(p.widgetOrder).map(k=>
+   `<div class="widget" data-widget="${k}" draggable="true" title="${hint}"><i aria-hidden="true"></i>${line(k,...widgetNames[k])}</div>`)
  const block=(s,...rows)=>`<h3>${s}</h3><div class="group">${rows.join('')}</div>`
  panel.innerHTML=heading(t('Настройки','Settings'))+block('Home for Safari '+release+' · '+(inExtension?t('Расширение','Extension'):t('Локальная страница','Local page')),
  line('lang','Язык','Language',{auto:t('Системный','System'),ru:'Русский',en:'English'}),
@@ -287,9 +357,10 @@ function settings(){
  line('power','Учитывать «Уменьшение движения»','Respect Reduce Motion'),
  line('dim','Затемнение','Dimming',[0,90]),line('blur','Размытие фона','Background blur',[0,36]))+
  `<div class="stack"><a id="movie" class="primary" href="homeforsafari://wallpapers">${t('Выбрать обои Mac…','Choose Mac wallpaper…')}</a><small id="wallStatus">${esc(playbackStatus||wallStatus)}</small></div>`+
- block(t('Виджеты','Widgets'),line('clock','Часы','Clock'),line('date','Дата','Date'),line('search','Поиск','Search'),line('engine','Поисковик','Search engine',Object.fromEntries(Object.keys(engines).map(v=>[v,v]))))+
+ block(t('Виджеты','Widgets'),...widgetRows,line('engine','Поисковик','Search engine',Object.fromEntries(Object.keys(engines).map(v=>[v,v]))))+
  `<h3>${t('Данные','Data')}</h3><div class="stack"><button id="import">${t('Добавить закладки Safari (.html)','Add Safari bookmarks (.html)')}</button><button id="export">${t('Скачать резервную копию','Export backup')}</button><button id="restore">${t('Восстановить из копии','Restore backup')}</button><small>${t('Видео не входит в резервную копию.','Videos are excluded from backups.')}</small></div>`
  panel.hidden=false
+ bindWidgetOrder()
  $('aside .close').onclick=()=>panel.hidden=true
  panel.querySelectorAll('label').forEach(l=>{
  const k=l.dataset.k,input=l.lastElementChild
@@ -312,6 +383,7 @@ function settings(){
  const value=data.prefs[k]
  if(typeof value===typeof v&&(typeof v!=='string'||/^[a-zA-Z0-9]+$/.test(value)))newPrefs[k]=value
  }
+ newPrefs.widgetOrder=widgetOrder(data.prefs.widgetOrder)
  if(!Object.hasOwn(engines,newPrefs.engine))newPrefs.engine='Google'
  function clean(a,nested=false){
  return a.map(x=>{
@@ -554,7 +626,9 @@ document.addEventListener('contextmenu',e=>{
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&!modal.open){if(!panel.hidden)panel.hidden=true;else{folder=null;render()}}
 })
-window.addEventListener('resize',layout);dark.onchange=layout;reduced.onchange=wallpaper
+const fitObserver=new ResizeObserver(fitToolbar)
+for(const element of [grid,$('header'),$('nav')])fitObserver.observe(element)
+window.addEventListener('resize',()=>{layout();fitToolbar()});dark.onchange=layout;reduced.onchange=wallpaper
 window.addEventListener('storage',e=>{
  if(e.key!==key)return
  const incoming=parseState(e.newValue)

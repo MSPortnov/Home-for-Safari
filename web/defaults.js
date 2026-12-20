@@ -1,5 +1,5 @@
 'use strict'
-const initial={siteLogos:true,lang:'auto',mode:'glass',theme:'auto',size:208,gap:16,cols:4,radius:26,opacity:22,glass:23,blur:0,dim:16,power:true,clock:false,date:false,search:false,engine:'Google',blank:false,labels:true,wall:true}
+const initial={siteLogos:true,lang:'auto',mode:'glass',theme:'auto',size:208,gap:16,cols:4,radius:26,opacity:22,glass:23,blur:0,dim:16,power:true,widgetOrder:['clock','date','search'],clock:false,date:false,search:false,engine:'Google',blank:false,labels:true,wall:true}
 const brands={
  'apple.com':['Apple','#151515','<path fill="white" d="M56 23Q55 8 73 4Q73 19 56 23M87 35C62 48 77 68 90 70Q78 96 65 93Q52 87 41 93C17 101 -3 39 24 28Q35 21 51 29Q73 18 87 35"/>'],
  'google.com':['Google','#ffffff','<path fill="#4285f4" d="M95 51q0-5-1-10H50v18h25q-2 9-10 14l15 12q15-13 15-34"/><path fill="#34a853" d="M80 85 65 73Q39 87 25 59L9 71Q33 115 80 85"/><path fill="#fbbc05" d="M9 71Q-1 50 9 29L25 41Q22 50 25 59Z"/><path fill="#ea4335" d="M9 29Q36-15 83 16L69 30Q42 11 25 41Z"/>'],

@@ -22,8 +22,8 @@ cat <<PLIST
 <key>CFBundleExecutable</key><string>$1</string>
 <key>CFBundleIdentifier</key><string>ru.mportnov.HomeForSafari$2</string>
 <key>CFBundlePackageType</key><string>$3</string>
-<key>CFBundleVersion</key><string>16</string>
-<key>CFBundleShortVersionString</key><string>0.1.15</string>
+<key>CFBundleVersion</key><string>17</string>
+<key>CFBundleShortVersionString</key><string>0.1.16</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string>
 $4
 </dict></plist>
@@ -34,4 +34,4 @@ info HomeExtension .Extension 'XPC!' '<key>NSExtension</key><dict><key>NSExtensi
 codesign --force --sign - --entitlements native/Extension.entitlements "$ext"
 codesign --force --sign - "$app"
 codesign --verify --deep --strict "$app"
-ditto -c -k --keepParent "$app" build/Home-for-Safari-0.1.15-macOS-$(uname -m).zip
+ditto -c -k --keepParent "$app" build/Home-for-Safari-0.1.16-macOS-$(uname -m).zip
