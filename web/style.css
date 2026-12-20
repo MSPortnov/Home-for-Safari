@@ -102,3 +102,10 @@ header form:first-child{margin-top:0}
 #iconChoices img{display:block;width:100%;height:43px;object-fit:contain;margin-bottom:4px}
 #iconChoices button:hover{background:#687d94}
 #iconChoices button[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px white}
+
+.appLink{padding:12px 0}
+.appLink a{display:flex;align-items:center;justify-content:center;gap:8px;color:inherit;text-decoration:none;background:var(--line);border-radius:12px;padding:10px 13px}
+.appLink a:hover{background:#8899b445}
+.appLink a:active{transform:scale(.98)}
+.appLink svg{width:18px;height:18px;color:var(--accent)}
+#restore{margin-top:7px}

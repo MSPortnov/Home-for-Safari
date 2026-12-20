@@ -13,17 +13,56 @@ import AppKit
         try first.setup(); try second.setup()
         try fs.createDirectory(at:cloud,withIntermediateDirectories:true)
         let seed=#"{"prefs":{"lang":"ru","siteLogos":false},"items":[{"url":"https://example.org/","name":"Demo"}]}"#
-        let revision=try first.reply(["op":"save","revision":"","state":seed])["revision"]!
+        let day:TimeInterval=86400
+        var now=Date().timeIntervalSince1970-10*day
+        try first.setCloudEnabled(true)
+        var rev=try first.reply(["op":"save","revision":"","state":seed],now:now)["revision"]!
         let stale=try first.reply(["op":"save","revision":"","state":seed])
         precondition(stale["error"]=="conflict")
-        try first.sync(drive:cloud);try second.sync(drive:cloud)
+        try first.sync(drive:cloud,now:now)
+        try second.sync(drive:cloud,now:now)
         let restored=try second.reply(["op":"load"])
-        precondition(restored["revision"]==revision && restored["state"]==seed)
+        precondition(restored["revision"]==rev && restored["state"]==seed)
         let next=seed.replacingOccurrences(of:"Demo",with:"Synced")
-        _=try second.reply(["op":"save","revision":revision,"state":next])
-        try second.sync(drive:cloud);try first.sync(drive:cloud)
-        let back=try first.reply(["op":"load"])
-        precondition(back["state"]==next)
+        now+=day-1
+        rev=try second.reply(["op":"save","revision":rev,"state":next],now:now)["revision"]!
+        try second.sync(drive:cloud,now:now)
+        try first.sync(drive:cloud,now:now+day-1)
+        let early=try first.reply(["op":"backups"])
+        precondition(early.isEmpty)
+        let unchanged=try first.reply(["op":"save","revision":rev,"state":next],now:now+day-1)
+        precondition(unchanged["revision"]==rev)
+        now+=day
+        try SettingsStore(first.dir).sync(drive:cloud,now:now)
+        let stable=try first.reply(["op":"backups"])
+        precondition(stable.count==1 && stable[rev] != nil)
+        for i in 1...8 {
+            now+=30
+            rev=try first.reply(["op":"save","revision":rev,"state":seed.replacingOccurrences(of:"Demo",with:"Edit "+String(i))],now:now)["revision"]!
+            try first.sync(drive:cloud,now:now)
+        }
+        let afterEdits=try first.reply(["op":"backups"])
+        precondition(afterEdits==stable)
+        rev=try first.reply(["op":"save","revision":rev,"state":next],now:now)["revision"]!
+        now+=day
+        try first.sync(drive:cloud,now:now)
+        let duplicate=try first.reply(["op":"backups"])
+        precondition(duplicate==stable)
+        for i in 1...4 {
+            now+=day+1
+            rev=try first.reply(["op":"save","revision":rev,"state":next.replacingOccurrences(of:"Synced",with:"Item "+String(i))],now:now)["revision"]!
+        }
+        now+=day
+        rev=try first.reply(["op":"save","revision":rev,"state":next],now:now)["revision"]!
+        now+=day
+        try first.sync(drive:cloud,now:now)
+        try second.sync(drive:cloud,now:now)
+        let versions=try second.reply(["op":"backups"]).sorted{Double($0.value)! > Double($1.value)!}
+        precondition(versions.count==3)
+        for (index,entry) in versions.enumerated(){
+            let result=try second.reply(["op":"backup","id":entry.key])
+            precondition(result["state"]==next.replacingOccurrences(of:"Synced",with:["Synced","Item 4","Item 3"][index]))
+        }
         try Data([0,1,2,3]).write(to:temp.appendingPathComponent("aerial.mp4"))
         let server=LocalServer(root:URL(fileURLWithPath:"web"),media:temp,key:"test-only",store:first)
         let config=WKWebViewConfiguration()
@@ -54,7 +93,18 @@ import AppKit
                         await writing
                         const saved=await localPost('/state',{op:'load'})
                         if(!JSON.parse(saved.state).prefs.clock)throw Error('write')
-                        return 'WebKit paired, loaded and saved'
+                        settings()
+                        if($('#export')||!$('.appLink a')||$('#import').textContent!=='Загрузить закладки из Safari')throw Error('settings UI')
+                        await showBackups()
+                        if(document.querySelectorAll('#versions button').length!==3)throw Error('backup list')
+                        window.confirm=()=>true
+                        await $('#versions button').onclick()
+                        if(modal.open||prefs().clock||state.items[0].name!=='Synced')throw Error('restore')
+                        panel.hidden=true
+                        prefs().clock=true
+                        save()
+                        await writing
+                        return 'WebKit paired, loaded, saved and restored'
                     """,arguments:[:],in:nil,contentWorld:.page)
                     print(test as Any)
                     web.load(URLRequest(url:root))

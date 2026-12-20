@@ -29,7 +29,7 @@ cat <<PLIST
 <key>CFBundleExecutable</key><string>$1</string>
 <key>CFBundleIdentifier</key><string>ru.mportnov.HomeForSafari$2</string>
 <key>CFBundlePackageType</key><string>$3</string>
-<key>CFBundleVersion</key><string>32</string>
+<key>CFBundleVersion</key><string>34</string>
 <key>CFBundleShortVersionString</key><string>$version</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string>
 $4

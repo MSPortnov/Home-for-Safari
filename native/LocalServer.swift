@@ -72,7 +72,7 @@ final class LocalServer: @unchecked Sendable {
                 let body=data[split.upperBound...]
                 if body.count<count && !done {self.receive(c,data);return}
                 guard body.count==count,let message=try? JSONSerialization.jsonObject(with:body) as? [String:String] else{self.fail(c,400);return}
-                if path=="/state",let op=message["op"],["load","save"].contains(op) {
+                if path=="/state",let op=message["op"],["load","save","backups","backup"].contains(op) {
                     do{
                         let result=try self.store.reply(message)
                         self.send(c,try JSONSerialization.data(withJSONObject:result),"application/json")

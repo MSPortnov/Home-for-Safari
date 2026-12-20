@@ -21,7 +21,7 @@ function notice(msg,restore=false){
  }
  timer=setTimeout(()=>el.hidden=true,5500)
 }
-const release='0.2.14'
+const release='0.2.16'
 const mirror=globalThis.browser?.storage?.local
 const snapshotKey='homeForSafariBackupV1'
 let lastWrite=Promise.resolve()
@@ -41,7 +41,7 @@ function parseState(text){
 function persistMirror(text){
  if(!mirror)return
  lastWrite=lastWrite.then(()=>mirror.set({[snapshotKey]:text})).catch(()=>{
-   notice(t('Не удалось обновить копию расширения. Скачайте JSON.','Extension backup failed. Export a JSON copy.'))
+   notice(t('Не удалось обновить копию расширения.','Extension backup failed.'))
  })
 }
 async function loadState(){
@@ -66,12 +66,12 @@ async function loadState(){
    notice(t('Не удалось прочитать настройки. Исходные данные сохранены.','Cannot read settings. Original data was left intact.'))
  }
 }
-function save(){
+function save(writeShared=true){
  const text=JSON.stringify(state)
  try{localStorage.setItem(key,text)}
- catch{notice(t('Хранилище страницы недоступно. Скачайте JSON.','Page storage unavailable. Export a JSON copy.'))}
+ catch{notice(t('Хранилище страницы недоступно.','Page storage unavailable.'))}
  persistMirror(text)
- storeShared(text)
+ if(writeShared)storeShared(text)
  render()
 }
 const paths={add:'M12 4v16M4 12h16',settings:'M3 6h9m5 0h4M3 18h4m5 0h9M12 6a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M7 18a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0',close:'M6 6l12 12M18 6 6 18',more:'M5 12h.6m6 0h.6m6 0h.6',back:'M20 12H4l7-7m-7 7 7 7',search:'M17 17l5 5M18 10a8 8 0 1 0-16 0 8 8 0 1 0 16 0'}
@@ -458,6 +458,49 @@ function edit(i,fromTab){
  list()[i??list().length]=draft;modal.close();save()
  }
 }
+async function showBackups(){
+ modal.innerHTML=heading(t('Резервные копии','Backups'))+`<div class="stack">
+ <div id="versions" class="stack" aria-live="polite"></div>
+ <button id="fromFile">${t('Выбрать файл JSON…','Choose JSON file…')}</button></div>`
+ const versions=$('#versions')
+ versions.textContent=t('Загрузка…','Loading…')
+ $('dialog .close').onclick=()=>modal.close()
+ modal.showModal()
+ async function restore(data){
+   const restored=cleanState(data)
+   if(!modal.open||!versions.isConnected||!confirm(t('Заменить избранное и настройки выбранной копией?','Replace favorites and settings with this backup?')))return
+   await writing
+   if(standalone||inExtension){
+     if(revision===null)throw Error()
+     const result=await sharedMessage({op:'save',revision,state:JSON.stringify(restored)})
+     if(result?.error||!result?.revision)throw Error()
+     revision=result.revision
+   }
+   state=restored;folder=null;undo=null
+   modal.close();save(false);settings();wallpaper()
+ }
+ $('#fromFile').onclick=()=>pick('.json',async f=>restore(JSON.parse(await f.text())))
+ try{
+   await writing
+   const response=standalone||inExtension?await sharedMessage({op:'backups'}):{}
+   if(!response||response.error)throw Error()
+   const entries=Object.entries(response).sort((a,b)=>b[1]-a[1])
+   versions.textContent=entries.length?'':t('Пока нет автоматических копий.','No automatic backups yet.')
+   for(const [id,time] of entries){
+     const choice=document.createElement('button')
+     choice.textContent=new Date(Number(time)*1000).toLocaleString(ru()?'ru-RU':'en-US',{dateStyle:'medium',timeStyle:'medium'})
+     choice.onclick=async()=>{
+       choice.disabled=true
+       try{
+         const result=await sharedMessage({op:'backup',id})
+         await restore(JSON.parse(result.state))
+       }catch{alert(t('Не удалось восстановить копию. Обновите страницу и повторите попытку.','Restore failed. Reload the page and try again.'))}
+       finally{choice.disabled=false}
+     }
+     versions.append(choice)
+   }
+ }catch{versions.textContent=t('Копии недоступны. Проверьте подключение к приложению.','Backups unavailable. Check the app connection.')}
+}
 function settings(){
  const p=prefs(),r=ru(),line=(k,a,b,opts)=>{
  const v=p[k]
@@ -470,7 +513,7 @@ function settings(){
    `<div class="widget" data-widget="${k}" draggable="true" title="${hint}"><i aria-hidden="true"></i>${line(k,...widgetNames[k])}</div>`)
  const block=(s,...rows)=>`<h3>${s}</h3><div class="group">${rows.join('')}</div>`
  panel.innerHTML=heading(t('Настройки','Settings'))+block('Home for Safari '+release+' · '+(inExtension?t('Расширение','Extension'):standalone?t('Автономный режим','Standalone'):t('Локальная страница','Local page')),
- ...(standalone||inExtension?['<a class="primary" href="homeforsafari://settings">'+t('Настройки приложения…','App settings…')+'</a>']:[]),
+ ...(standalone||inExtension?[`<div class="appLink"><a href="homeforsafari://settings">${icon('settings')}${t('Настройки приложения','App settings')}</a></div>`]:[]),
  line('lang','Язык','Language',{auto:t('Системный','System'),ru:'Русский',en:'English'}),
  line('theme','Тема','Theme',{auto:t('Системная','System'),light:t('Светлая','Light'),dark:t('Тёмная','Dark')}),
  line('siteLogos','Подбирать иконки для новых сайтов','Find icons for new sites'),
@@ -484,29 +527,27 @@ function settings(){
  line('dim','Затемнение','Dimming',[0,90]),line('blur','Размытие фона','Background blur',[0,36]))+
  `<div class="stack"><a id="movie" class="primary" href="homeforsafari://wallpapers">${t('Выбрать обои Mac…','Choose Mac wallpaper…')}</a><small id="wallStatus">${esc(playbackStatus||wallStatus)}</small></div>`+
  block(t('Виджеты','Widgets'),...widgetRows,line('engine','Поисковик','Search engine',Object.fromEntries(Object.keys(engines).map(v=>[v,v]))))+
- `<h3>${t('Данные','Data')}</h3><div class="stack"><button id="import">${t('Добавить закладки Safari (.html)','Add Safari bookmarks (.html)')}</button><button id="export">${t('Скачать резервную копию','Export backup')}</button><button id="restore">${t('Восстановить из копии','Restore backup')}</button><small>${t('Видео не входит в резервную копию.','Videos are excluded from backups.')}</small></div>`
+ `<h3>${t('Данные','Data')}</h3><div class="stack">
+ <button id="import">${t('Загрузить закладки из Safari','Import bookmarks from Safari')}</button>
+ <small>${t('В Safari откройте «Файл» → «Экспортировать данные браузера в файл». Выберите только «Закладки». Если скачался ZIP, распакуйте его и выберите здесь файл HTML.','In Safari, choose File → Export Browsing Data to File. Select only Bookmarks. If Safari creates a ZIP, unzip it and select the HTML file here.')}</small>
+ <button id="restore">${t('Восстановить из резервной копии','Restore from backup')}</button>
+ <small>${t('Копия создаётся через 24 часа после последнего изменения настроек или избранного. При включённой синхронизации iCloud Drive хранит до трёх копий. Видео не копируется.','Backups are made 24 hours after the last change to settings or favorites. With sync enabled, iCloud Drive keeps up to three backups. Videos are excluded.')}</small></div>`
  panel.hidden=false
  bindWidgetOrder()
  $('aside .close').onclick=()=>panel.hidden=true
  panel.querySelectorAll('label').forEach(l=>{
  const k=l.dataset.k,input=l.lastElementChild
+ if(input.type==='range')input.onchange=()=>save()
  input.oninput=()=>{
  p[k]=input.type==='checkbox'?input.checked:input.type==='range'?+input.value:input.value
- if(input.type==='range')l.firstChild.nodeValue=l.firstChild.nodeValue.replace(/\d+$/,p[k])
+ if(input.type==='range'){l.firstChild.nodeValue=l.firstChild.nodeValue.replace(/\d+$/,p[k]);render();return}
  save()
  if(k==='lang')settings()
  if(['wall','power'].includes(k))wallpaper()
  if(k==='wall'&&p.wall)refreshWallpaper()
  }
  })
- $('#export').onclick=()=>{
- const link=document.createElement('a');link.download='Home-for-Safari.json'
- link.href=URL.createObjectURL(new Blob([JSON.stringify(state)],{type:'application/json'}));link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000)
- }
- $('#restore').onclick=()=>pick('.json',async f=>{
- const restored=cleanState(JSON.parse(await f.text()))
- if(confirm(t('Заменить избранное и настройки?','Replace favorites and settings?'))){state=restored;folder=null;save();settings();wallpaper()}
- })
+ $('#restore').onclick=showBackups
  $('#import').onclick=()=>pick('.html,.htm',async f=>{
  const doc=document.createElement('template');doc.innerHTML=await f.text()
  const known=new Set(state.items.flatMap(x=>x.items||[x]).map(x=>address(x.url)))
@@ -815,7 +856,7 @@ function storeShared(text){
    revision=response.revision
  }).catch(error=>{
    revision=null
-   notice(error.message==='conflict'?t('Другая вкладка изменила избранное. Скачайте копию перед обновлением страницы.','Another tab changed favorites. Export a copy before reloading.'):t('Сохранено только в браузере. Проверьте приложение.','Saved in the browser only. Check the app.'))
+   notice(error.message==='conflict'?t('Другая вкладка изменила избранное. Обновите страницу.','Another tab changed favorites. Reload the page.'):t('Сохранено только в браузере. Проверьте приложение.','Saved in the browser only. Check the app.'))
  }).finally(()=>pendingWrites--)
 }
 async function refreshState(first=false){

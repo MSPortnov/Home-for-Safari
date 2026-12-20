@@ -4,16 +4,16 @@
 
 Make your favorite sites the first thing you see in a new Safari tab. Choose full site logos, rearrange widgets and use a Mac video wallpaper. The page runs locally and opens offline. Visiting websites and fetching new logos requires a network connection.
 
-## Download 0.2.14
+## Download 0.2.16
 
 Both builds require **macOS 15 or later**. Choose ** → About This Mac** and check the chip or processor.
 
 | Your Mac | Download |
 | --- | --- |
-| Apple silicon (M1 or later) | [Apple silicon ZIP (arm64)](https://github.com/MSPortnov/Home-for-Safari/releases/download/v0.2.14/Home-for-Safari-0.2.14-macOS-arm64.zip) |
-| Intel | [Intel ZIP (x86_64)](https://github.com/MSPortnov/Home-for-Safari/releases/download/v0.2.14/Home-for-Safari-0.2.14-macOS-x86_64.zip) |
+| Apple silicon (M1 or later) | [Apple silicon ZIP (arm64)](https://github.com/MSPortnov/Home-for-Safari/releases/download/v0.2.16/Home-for-Safari-0.2.16-macOS-arm64.zip) |
+| Intel | [Intel ZIP (x86_64)](https://github.com/MSPortnov/Home-for-Safari/releases/download/v0.2.16/Home-for-Safari-0.2.16-macOS-x86_64.zip) |
 
-[Release notes and SHA-256 checksums](https://github.com/MSPortnov/Home-for-Safari/releases/tag/v0.2.14). Existing homepages without `index.html` redirect automatically when you open a new tab.
+[Release notes and SHA-256 checksums](https://github.com/MSPortnov/Home-for-Safari/releases/tag/v0.2.16). Existing homepages without `index.html` redirect automatically when you open a new tab.
 
 ## Install
 
@@ -30,26 +30,28 @@ The builds are signed locally and have not been notarized by Apple. If macOS blo
 
 ## Update
 
-In Favorites, choose **Settings → Data → Export backup**. If switching from the extension, do this before disabling it. Quit the old app, replace it in the same folder, launch the new version and click **Open in Safari**. If your tiles are missing, choose **Data → Restore backup** and select the JSON file.
+Quit the app, replace it in the same folder, launch the new version and click **Open in Safari**. To use a backup from an older version, choose **Settings → Data → Restore from backup → Choose JSON file…**.
 
 ## Troubleshooting
 
 - **Safari can’t connect to 127.0.0.1.** Launch Home for Safari from Applications, enable standalone mode and click **Open in Safari**. Check **Open at login**. Clicking **Quit** stops the local server.
 - **Safari asks to pair again.** Click **Open in Safari** after clearing website data or switching Safari profiles.
-- **Where are wallpapers and iCloud settings?** Open **Settings → App settings…** in the bottom right of Favorites, or open Home for Safari from Finder.
+- **Where are wallpapers and iCloud settings?** Open **Settings → App settings** in the bottom right of Favorites, or open Home for Safari from Finder.
 - **How do I restore Safari’s start page?** Choose **Start Page** for new windows and tabs, restore your previous homepage and turn off **Open at login**.
 
 ## Tiles and bookmarks
 
 Click **+** in the bottom right, enter a website address and save. Right-click a tile to edit it. Drag a site to the center of another tile to create a folder, or to the edge to reorder it. Deleting a folder returns its sites to the grid.
 
-Export bookmarks from Safari and unzip the export if necessary. In Favorites, choose **Settings → Data → Add Safari bookmarks (.html)**. This is a one-time import. Nested folders are flattened to one level.
+In Safari, choose **File → Export Browsing Data to File** and select only Bookmarks. Unzip the export if necessary. In Favorites, choose **Settings → Data → Import bookmarks from Safari** and select the HTML file. This is a one-time import. Nested folders are flattened to one level.
 
 In **Edit site**, choose **Load from site** or **Custom icon**. Select a thumbnail, check the preview and click **Save**. For HTTPS sites, standalone mode first searches a temporary WebKit session without Safari data. If that finds nothing or the address uses HTTP, the app opens a background Safari tab, reads the markup and closes the temporary tab. It checks page readiness and rendered logos with JavaScript only if Safari already allows JavaScript from Apple Events. Otherwise it waits for the markup to stabilize. You can leave Safari security settings unchanged.
 
 ## Settings and iCloud Drive
 
-The app and extension share `~/Library/Application Support/Home for Safari/Sync/Local.json`. Export a JSON backup before migrating from an older version.
+The app and extension share `~/Library/Application Support/Home for Safari/Sync/Local.json`.
+
+Starting with 0.2.16, when sync is enabled, the app creates a backup 24 hours after the last change to settings, favorites or icons. Each edit restarts the countdown. If the Mac was off, the app checks again at launch. Up to three backups are stored in `iCloud Drive/Home for Safari/Backups.json`. Videos are excluded. Choose **Settings → Data → Restore from backup**, select a date and time and confirm. The restored settings sync to your other Macs.
 
 To sync two Macs, enable iCloud Drive with the same Apple Account and turn on **Sync via iCloud Drive** in the app on both Macs. While running, the app checks `iCloud Drive/Home for Safari/Settings.json` about every 15 seconds. Transfer time depends on iCloud. The app uses its local copy while offline. Keep the sync folder private.
 

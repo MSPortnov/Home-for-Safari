@@ -15,7 +15,7 @@ import ServiceManagement
     private var syncing=false
     private var timer:Timer?
     init(){
-        do{try SettingsStore().setup()}catch{notice=error.localizedDescription}
+        do{try SettingsStore().setup();try SettingsStore().setCloudEnabled(cloud)}catch{notice=error.localizedDescription}
         if enabled{start()}
         sync()
         timer=Timer.scheduledTimer(withTimeInterval:15,repeats:true){ [weak self] _ in
@@ -58,6 +58,7 @@ import ServiceManagement
         login=SMAppService.mainApp.status == .enabled
     }
     func setCloud(_ on:Bool){
+        do{try SettingsStore().setCloudEnabled(on)}catch{notice=error.localizedDescription;return}
         cloud=on
         UserDefaults.standard.set(on,forKey:"cloudSync")
         cloudStatus=""

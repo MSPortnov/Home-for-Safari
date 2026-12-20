@@ -39,7 +39,7 @@ final class Handler: NSObject, NSExtensionRequestHandling {
         let item=context.inputItems.first as? NSExtensionItem
         let request=item?.userInfo?[SFExtensionMessageKey] as? [String:Any] ?? [:]
         let reply=NSExtensionItem()
-        if let message=request as? [String:String],let op=message["op"],["load","save"].contains(op) {
+        if let message=request as? [String:String],let op=message["op"],["load","save","backups","backup"].contains(op) {
             let response=(try? SettingsStore().reply(message)) ?? ["error":"storage"]
             reply.userInfo=[SFExtensionMessageKey:response]
             context.completeRequest(returningItems:[reply])
