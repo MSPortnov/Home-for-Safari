@@ -1,14 +1,25 @@
 # Home for Safari
 
+**Русский** · [English](README.en.md)
+
 «Избранное» для новой вкладки Safari на Mac. Добавляйте сайты, выбирайте логотипы, меняйте порядок виджетов и ставьте видеообои macOS. Страница открывается локально и работает без интернета. Для перехода на сайты и загрузки новых логотипов нужна сеть.
 
-**[Скачать Home for Safari 0.2.12 для Mac с чипом Apple](https://github.com/MSPortnov/Home-for-Safari/releases/download/v0.2.12/Home-for-Safari-0.2.12-macOS-arm64.zip)** · [Описание выпуска и контрольная сумма](https://github.com/MSPortnov/Home-for-Safari/releases/tag/v0.2.12)
+## Скачать 0.2.12
 
-Нужна macOS 15 или новее. Архив подходит для чипов M1 и новее. Проверить чип можно в меню  → «Об этом Mac». Для автономного режима не нужны Xcode, подписка разработчика и расширение Safari.
+Для обеих сборок нужна **macOS 15 или новее**. Откройте ** → Об этом Mac** и посмотрите, какой чип или процессор указан.
+
+| Ваш Mac | Скачать |
+| --- | --- |
+| Чип Apple (M1 и новее) | [ZIP для Apple Silicon (arm64)](https://github.com/MSPortnov/Home-for-Safari/releases/download/v0.2.12/Home-for-Safari-0.2.12-macOS-arm64.zip) |
+| Процессор Intel | [ZIP для Intel (x86_64)](https://github.com/MSPortnov/Home-for-Safari/releases/download/v0.2.12/Home-for-Safari-0.2.12-macOS-x86_64.zip) |
+
+[Описание выпуска и контрольные суммы SHA-256](https://github.com/MSPortnov/Home-for-Safari/releases/tag/v0.2.12). Архив Intel и локальная подпись проверены. Запуск на Mac с процессором Intel пока не тестировался.
 
 ## Как установить
 
-1. Скачайте ZIP по ссылке выше, распакуйте и перенесите **Home for Safari.app** в папку «Программы». Запустите приложение оттуда.
+Для автономного режима не нужны Xcode, подписка разработчика и расширение Safari.
+
+1. Скачайте ZIP для своего Mac, распакуйте и перенесите **Home for Safari.app** в папку «Программы». Запустите приложение оттуда.
 2. Включите **«Автономный режим без расширения»** и **«Запускать при входе в macOS»**. При необходимости подтвердите автозапуск в системных настройках Mac.
 3. Нажмите **«Открыть в Safari»**. Дождитесь страницы «Избранное». При первом запуске используйте именно эту кнопку, чтобы связать Safari с приложением.
 4. Оставив «Избранное» активным, откройте **Safari → Настройки → Основные** (⌘,). Задайте текущую страницу как домашнюю. В поле «Домашняя страница» должен быть адрес `http://127.0.0.1:49173/`.
@@ -19,7 +30,7 @@
 
 ## Как обновить
 
-В «Избранном» откройте **Настройки → Данные → Скачать резервную копию**. Завершите старую версию приложения, замените её в той же папке, запустите новую и нажмите «Открыть в Safari». Если переходите с расширения, сделайте копию перед его отключением. Если плитки не перенеслись, восстановите JSON в разделе «Данные».
+В «Избранном» откройте **Настройки → Данные → Скачать резервную копию**. Завершите старую версию приложения, замените её в той же папке, запустите новую и нажмите «Открыть в Safari». Если переходите с расширения, сделайте копию перед его отключением. Если плитки не перенеслись, выберите «Данные» → «Восстановить из копии» и укажите файл JSON.
 
 ## Если что-то пошло не так
 
@@ -65,14 +76,18 @@
 
 ## Доступ к данным
 
-Расширение использует nativeMessaging и ограниченные исключения песочницы для чтения подготовленных обоев и записи в каталог Sync. Локальный сервер слушает только 127.0.0.1. Он обслуживает файлы страницы и подготовленные обои. Для операций с настройками, иконками и командами меню требуется ключ приложения.
+Расширение использует nativeMessaging и ограниченные исключения песочницы для чтения подготовленных обоев и записи в каталог Sync. Локальный сервер слушает только 127.0.0.1. Он обслуживает файлы страницы и подготовленные обои. Для операций с настройками и иконками требуется ключ приложения.
 
 ## Сборка из исходников
 
 На Mac с установленными Command Line Tools выполните `bash build.sh`. Приложение и ZIP для архитектуры текущего Mac появятся в папке `build`.
 
-Run `node tests/test.cjs` with Playwright and Chromium installed. To test macOS WebKit, compile `swiftc -parse-as-library tests/WebKit.swift -o build/webtest` and run `build/webtest "$PWD/web"`. For a video test use a temporary copy of web and run the compiled tests/Check.swift with native/Aerial.swift against that copy first. Check.swift writes an aerial clip and poster, replacing any existing files of those names.
+## Тесты
 
-Test icons with `node tests/logos.cjs`. For an offline native check compile `swiftc native/SiteAssets.swift tests/CheckSite.swift -o build/sitecheck` and run `python3 tests/site_fixture.py ./build/sitecheck`. The same fixture supports tests/LogoWebKit.swift in place of tests/CheckSite.swift. Compile Handler.swift together with SiteAssets.swift and SettingsStore.swift for the playback and bridge tests.
+Установите Playwright и Chromium, затем выполните `node tests/test.cjs` и `node tests/logos.cjs`.
 
-Test the standalone mode while the app is stopped with `swiftc -parse-as-library native/SiteAssets.swift native/LocalServer.swift native/IconScan.swift native/SettingsStore.swift tests/Standalone.swift -o build/dualcheck` and `build/dualcheck`. The test uses two temporary profiles and a temporary folder instead of iCloud Drive.
+Для проверки в WebKit соберите тест командой `swiftc -parse-as-library tests/WebKit.swift -o build/webtest` и запустите `build/webtest "$PWD/web"`. Проверяйте видео во временной копии папки `web`. Сначала соберите `tests/Check.swift` вместе с `native/Aerial.swift` и запустите на этой копии. Тест перезаписывает фрагмент видео и статичный кадр.
+
+Для локальной проверки загрузки иконок выполните `swiftc native/SiteAssets.swift tests/CheckSite.swift -o build/sitecheck`, затем `python3 tests/site_fixture.py ./build/sitecheck`. Для проверки через WebKit замените `tests/CheckSite.swift` на `tests/LogoWebKit.swift`. Для тестов воспроизведения и обмена с расширением собирайте `Handler.swift` вместе с `SiteAssets.swift` и `SettingsStore.swift`.
+
+Перед проверкой автономного режима завершите приложение. Выполните `swiftc -parse-as-library native/SiteAssets.swift native/LocalServer.swift native/IconScan.swift native/SettingsStore.swift tests/Standalone.swift -o build/dualcheck`, затем `build/dualcheck`. Тест использует два временных профиля и временную папку вместо iCloud Drive.
