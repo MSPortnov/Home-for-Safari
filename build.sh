@@ -8,11 +8,12 @@ ext="$app/Contents/PlugIns/HomeExtension.appex"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/web" "$ext/Contents/MacOS" "$ext/Contents/Resources" build/Home.iconset
 export CLANG_MODULE_CACHE_PATH="${CLANG_MODULE_CACHE_PATH:-${TMPDIR:-/tmp}/hfs-swift-cache}"
 target="$(uname -m)-apple-macos15.0"
-swiftc -target "$target" native/Home.swift native/Standalone.swift native/LocalServer.swift native/IconScan.swift native/SettingsStore.swift native/SiteAssets.swift native/Aerial.swift native/Gallery.swift -o "$app/Contents/MacOS/Home"
-swiftc -target "$target" -parse-as-library -application-extension native/Handler.swift native/SettingsStore.swift native/SiteAssets.swift -Xlinker -e -Xlinker _NSExtensionMain -framework Foundation -o "$ext/Contents/MacOS/HomeExtension"
+swiftc -target "$target" native/Home.swift native/Standalone.swift native/LocalServer.swift native/IconScan.swift native/SettingsStore.swift native/SiteAssets.swift native/RenderedHeader.swift native/Aerial.swift native/Gallery.swift -o "$app/Contents/MacOS/Home"
+swiftc -target "$target" -parse-as-library -application-extension native/Handler.swift native/SettingsStore.swift native/SiteAssets.swift native/RenderedHeader.swift -Xlinker -e -Xlinker _NSExtensionMain -framework Foundation -o "$ext/Contents/MacOS/HomeExtension"
 swift native/Icon.swift build/Home.iconset
 iconutil -c icns build/Home.iconset -o "$app/Contents/Resources/Home.icns"
 cp native/Header.js "$app/Contents/Resources/"
+cp native/Header.js "$ext/Contents/Resources/"
 cp web/{index.html,style.css,app.js,defaults.js,logos.js,desktop.js} "$app/Contents/Resources/web/"
 cp web/* "$ext/Contents/Resources/"
 for dest in "$app/Contents/Resources/web" "$ext/Contents/Resources"; do
@@ -29,7 +30,7 @@ cat <<PLIST
 <key>CFBundleExecutable</key><string>$1</string>
 <key>CFBundleIdentifier</key><string>ru.mportnov.HomeForSafari$2</string>
 <key>CFBundlePackageType</key><string>$3</string>
-<key>CFBundleVersion</key><string>34</string>
+<key>CFBundleVersion</key><string>35</string>
 <key>CFBundleShortVersionString</key><string>$version</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string>
 $4

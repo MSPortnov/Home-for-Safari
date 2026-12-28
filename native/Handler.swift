@@ -45,7 +45,15 @@ final class Handler: NSObject, NSExtensionRequestHandling {
             context.completeRequest(returningItems:[reply])
             return
         }
-        if let op = request["op"] as? String, ["sitePage","siteImage","siteStyle"].contains(op) {
+        if request["op"] as? String == "renderHeader",let raw=request["url"] as? String,let target=URL(string:raw) {
+            Task { @MainActor in
+                let result=await RenderedHeader.scan(target) ?? ["error":"header"]
+                reply.userInfo=[SFExtensionMessageKey:result]
+                context.completeRequest(returningItems:[reply])
+            }
+            return
+        }
+        if let op = request["op"] as? String, ["sitePage","siteImage","siteStyle","styleLinks"].contains(op) {
             Task {
                 let value = (try? await SiteAssets.fetch(request)) ?? ["error":"asset"]
                 reply.userInfo = [SFExtensionMessageKey:value]

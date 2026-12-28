@@ -4,16 +4,16 @@
 
 «Избранное» для новой вкладки Safari на Mac. Добавляйте сайты, выбирайте логотипы, меняйте порядок виджетов и ставьте видеообои macOS. Страница открывается локально и работает без интернета. Для перехода на сайты и загрузки новых логотипов нужна сеть.
 
-## Скачать 0.2.16
+## Скачать 0.2.17
 
 Для обеих сборок нужна **macOS 15 или новее**. Откройте ** → Об этом Mac** и посмотрите, какой чип или процессор указан.
 
 | Ваш Mac | Скачать |
 | --- | --- |
-| Чип Apple (M1 и новее) | [ZIP для Apple Silicon (arm64)](https://github.com/MSPortnov/Home-for-Safari/releases/download/v0.2.16/Home-for-Safari-0.2.16-macOS-arm64.zip) |
-| Процессор Intel | [ZIP для Intel (x86_64)](https://github.com/MSPortnov/Home-for-Safari/releases/download/v0.2.16/Home-for-Safari-0.2.16-macOS-x86_64.zip) |
+| Чип Apple (M1 и новее) | [ZIP для Apple Silicon (arm64)](https://github.com/MSPortnov/Home-for-Safari/releases/download/v0.2.17/Home-for-Safari-0.2.17-macOS-arm64.zip) |
+| Процессор Intel | [ZIP для Intel (x86_64)](https://github.com/MSPortnov/Home-for-Safari/releases/download/v0.2.17/Home-for-Safari-0.2.17-macOS-x86_64.zip) |
 
-[Описание выпуска и контрольные суммы SHA-256](https://github.com/MSPortnov/Home-for-Safari/releases/tag/v0.2.16). Если вы уже настроили домашнюю страницу без `index.html`, адрес обновится автоматически при открытии новой вкладки.
+[Описание выпуска и контрольные суммы SHA-256](https://github.com/MSPortnov/Home-for-Safari/releases/tag/v0.2.17). Если вы уже настроили домашнюю страницу без `index.html`, адрес обновится автоматически при открытии новой вкладки.
 
 ## Как установить
 
@@ -45,7 +45,7 @@
 
 В Safari откройте «Файл» → «Экспортировать данные браузера в файл» и выберите только закладки. Если получили ZIP, распакуйте его. В «Избранном» откройте **Настройки → Данные → Загрузить закладки из Safari** и выберите HTML-файл. Импорт однократный. Вложенные папки упрощаются до одного уровня.
 
-В «Изменить сайт» под превью выберите «Загрузить с сайта» или «Своя иконка». В автономном режиме для HTTPS приложение сначала ищет логотипы в отдельном временном сеансе WebKit без данных Safari. Если поиск не дал результатов или адрес использует HTTP, приложение открывает фоновую вкладку Safari и закрывает её после чтения разметки. В этой вкладке готовность страницы и логотипы проверяются через JavaScript только при уже разрешённых событиях Apple Events. Иначе приложение ждёт стабильной разметки. Настройки безопасности Safari менять не нужно. Нажмите на миниатюру в форме и проверьте превью. Нажмите «Сохранить», чтобы применить изменения.
+В «Изменить сайт» под превью выберите «Загрузить с сайта» или «Своя иконка». В расширении и автономном режиме для HTTPS приложение ищет логотипы в отдельном временном сеансе WebKit без данных Safari. В автономном режиме, если поиск не дал результатов или адрес использует HTTP, приложение открывает фоновую вкладку Safari и закрывает её после чтения разметки. В этой вкладке готовность страницы и логотипы проверяются через JavaScript только при уже разрешённых событиях Apple Events. Иначе приложение ждёт стабильной разметки. Настройки безопасности Safari менять не нужно. Нажмите на миниатюру в форме и проверьте превью. Нажмите «Сохранить», чтобы применить изменения.
 
 ## Настройки и iCloud Drive
 
@@ -90,6 +90,6 @@
 
 Для проверки в WebKit соберите тест командой `swiftc -parse-as-library tests/WebKit.swift -o build/webtest` и запустите `build/webtest "$PWD/web"`. Проверяйте видео во временной копии папки `web`. Сначала соберите `tests/Check.swift` вместе с `native/Aerial.swift` и запустите на этой копии. Тест перезаписывает фрагмент видео и статичный кадр.
 
-Для локальной проверки загрузки иконок выполните `swiftc native/SiteAssets.swift tests/CheckSite.swift -o build/sitecheck`, затем `python3 tests/site_fixture.py ./build/sitecheck`. Для проверки через WebKit замените `tests/CheckSite.swift` на `tests/LogoWebKit.swift`. Для тестов воспроизведения и обмена с расширением собирайте `Handler.swift` вместе с `SiteAssets.swift` и `SettingsStore.swift`.
+Для локальной проверки загрузки иконок выполните `swiftc native/SiteAssets.swift tests/CheckSite.swift -o build/sitecheck`, затем `python3 tests/site_fixture.py ./build/sitecheck`. Для проверки через WebKit выполните `swiftc -parse-as-library native/SiteAssets.swift native/RenderedHeader.swift tests/LogoWebKit.swift -o build/logotest`, затем `python3 tests/site_fixture.py ./build/logotest`. Для тестов воспроизведения и обмена с расширением собирайте `Handler.swift` вместе с `SiteAssets.swift`, `RenderedHeader.swift` и `SettingsStore.swift`.
 
-Перед проверкой автономного режима завершите приложение. Выполните `swiftc -parse-as-library native/SiteAssets.swift native/LocalServer.swift native/IconScan.swift native/SettingsStore.swift tests/Standalone.swift -o build/dualcheck`, затем `build/dualcheck`. Тест использует два временных профиля и временную папку вместо iCloud Drive.
+Перед проверкой автономного режима завершите приложение. Выполните `swiftc -parse-as-library native/SiteAssets.swift native/LocalServer.swift native/IconScan.swift native/RenderedHeader.swift native/SettingsStore.swift tests/Standalone.swift -o build/dualcheck`, затем `build/dualcheck`. Тест использует два временных профиля и временную папку вместо iCloud Drive.

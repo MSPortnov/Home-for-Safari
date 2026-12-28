@@ -5,14 +5,6 @@ import WebKit
 @MainActor enum IconScan {
     private static var busy=false
 
-    static func accepts(_ value:String, for target:URL)->Bool {
-        guard let url=URL(string:value),url.user==nil,url.password==nil,
-              let name=url.host?.lowercased(),let expected=target.host?.lowercased(),
-              url.scheme==target.scheme || (target.scheme=="http" && url.scheme=="https"),
-              url.port==target.port else{return false}
-        return name==expected || name=="www."+expected || expected=="www."+name
-    }
-
     private static func run(_ body:String)->NSAppleEventDescriptor? {
         var error:NSDictionary?
         return NSAppleScript(source:"""
@@ -33,40 +25,6 @@ import WebKit
         return value
     }
 
-    // Use a fresh browser session without Safari cookies or Apple Events.
-    private static func isolatedHeader(_ target:URL) async -> [String:String]? {
-        guard target.scheme=="https",
-              let file=Bundle.main.url(forResource:"Header",withExtension:"js"),
-              let js=try? String(contentsOf:file,encoding:.utf8) else{return nil}
-        let config=WKWebViewConfiguration()
-        config.websiteDataStore = .nonPersistent()
-        config.mediaTypesRequiringUserActionForPlayback = .all
-        let view=WKWebView(frame:CGRect(x:0,y:0,width:1400,height:850),configuration:config)
-        defer {view.stopLoading()}
-        view.load(URLRequest(url:target))
-        let deadline=ContinuousClock.now.advanced(by:.seconds(25))
-        var previous=""
-        var empty=0
-        while ContinuousClock.now<deadline && !Task.isCancelled {
-            try? await Task.sleep(for:.milliseconds(650))
-            guard let url=view.url,accepts(url.absoluteString,for:target) else{return nil}
-            guard let value=try? await view.evaluateJavaScript(js,in:nil,contentWorld:.defaultClient) as? String,
-                  view.url==url,value.utf8.count<=480*1024 else{continue}
-            if value.isEmpty {
-                previous=""
-                if !view.isLoading {empty+=1}
-                if empty>=6 {return nil}
-                continue
-            }
-            empty=0
-            if previous==value && !view.isLoading {
-                return ["url":url.absoluteString,"closed":"yes","rendered":value,"probe":"yes"]
-            }
-            previous=value
-        }
-        return nil
-    }
-
     static func scan(_ raw:String) async -> [String:String] {
         guard !busy,let url=URL(string:raw),["http","https"].contains(url.scheme),
               let host=url.host,host != "127.0.0.1",host != "localhost",
@@ -75,7 +33,7 @@ import WebKit
         else{return ["error":"invalid"]}
         busy=true
         defer{busy=false}
-        if let result=await isolatedHeader(url){return result}
+        if let result=await RenderedHeader.scan(url){return result}
         guard let result=run("""
             set scanWindow to front window
             set scanID to id of scanWindow
@@ -121,7 +79,7 @@ import WebKit
             try? await Task.sleep(for:.milliseconds(550))
             guard let current=run(check+"\nreturn URL of scanTab")?.stringValue else{return ["error":"changed"]}
             if current.isEmpty || current=="about:blank"{continue}
-            guard accepts(current,for:url) else{return ["error":"redirect"]}
+            guard RenderedHeader.accepts(current,for:url) else{return ["error":"redirect"]}
             if last != current {last=current;previousHeader="";lastMarkup=nil;closeGuard=nil}
             // Recheck the window and URL within each Apple event sequence.
             guard !current.contains(where:{$0=="\"" || $0=="\\" || $0.isNewline}) else{return ["error":"url"]}

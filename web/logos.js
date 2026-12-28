@@ -265,7 +265,8 @@ async function tabStyles(markup,source,active,scan){
    .filter(url=>url&&new URL(url).origin===origin&&/(?:login|theme|signin|branding|header)[^/]*[.]m?js$/i.test(new URL(url).pathname))
  const tasks=links.slice(0,5).map(sheet)
  for(const url of [...new Set(scripts)].slice(0,2)){
-   tasks.push(localPost('/asset',{op:'styleLinks',origin,url}).then(({paths})=>Promise.all(paths.map(sheet))).catch(()=>{}))
+   const message={op:'styleLinks',origin,url}
+   tasks.push((inExtension?extensionState(message):localPost('/asset',message)).then(({paths})=>Promise.all(paths.map(sheet))).catch(()=>{}))
  }
  await Promise.all(tasks)
 }

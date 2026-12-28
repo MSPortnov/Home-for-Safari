@@ -21,7 +21,7 @@ function notice(msg,restore=false){
  }
  timer=setTimeout(()=>el.hidden=true,5500)
 }
-const release='0.2.16'
+const release='0.2.17'
 const mirror=globalThis.browser?.storage?.local
 const snapshotKey='homeForSafariBackupV1'
 let lastWrite=Promise.resolve()
@@ -385,11 +385,13 @@ function edit(i,fromTab){
    status.classList.add('searching')
    status.textContent=t('Ищем иконки…','Searching for icons…')
    let failed=false,sourceOnly=false
-   const background=standalone?localPost('/scan',{url}).catch(()=>({error:'connection'})).then(reply=>{
-     failed=!!reply.error
-     sourceOnly=reply.probe==='no'
-     return reply
-   }):null
+   const request=standalone?localPost('/scan',{url}):
+     inExtension&&url.startsWith('https://')?extensionState({op:'renderHeader',url}):null
+   const background=request?.catch(()=>({error:'connection'})).then(reply=>{
+     failed=!reply||!!reply.error
+     sourceOnly=reply?.probe==='no'
+     return reply||{}
+   })
    const seen=new Set()
    try{
      await findOptions(new URL(url),null,option=>{

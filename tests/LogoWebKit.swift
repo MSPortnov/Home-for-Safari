@@ -4,6 +4,14 @@ import WebKit
 final class AssetTestBridge: NSObject, WKScriptMessageHandlerWithReply {
     func userContentController(_ controller:WKUserContentController, didReceive message:WKScriptMessage, replyHandler:@escaping (Any?,String?)->Void) {
         let request=message.body as! [String:Any]
+        if request["op"] as? String=="renderHeader",let raw=request["url"] as? String,let target=URL(string:raw) {
+            Task { @MainActor in
+                if target.host=="fixture.invalid" {
+                    replyHandler(["url":raw,"rendered":#"<svg class="logo" width="216" height="58" viewBox="0 0 216 58"><path d="M0 0h216v58H0z"/></svg>"#],nil)
+                }else{replyHandler(await RenderedHeader.scan(target) ?? ["error":"missing"],nil)}
+            }
+            return
+        }
         guard let op=request["op"] as? String, op=="sitePage" || op=="siteImage" || op=="siteStyle" else {
             replyHandler(["error":"missing"],nil)
             return
@@ -38,6 +46,24 @@ final class AssetTestBridge: NSObject, WKScriptMessageHandlerWithReply {
             do {
                 try await Task.sleep(for:.seconds(1))
                 let result = try await web.callAsyncJavaScript("""
+                async function editor(url){
+                  const saved=JSON.stringify(state)
+                  const publicSearch=siteCandidates
+                  siteCandidates=async()=>[]
+                  edit(undefined,{name:"Demo",url})
+                  try{
+                    if($('#iconChoices img'))throw Error('search ran before click')
+                    await $('#refreshIcon').onclick()
+                    const imgs=[...document.querySelectorAll('#iconChoices img')]
+                    await Promise.all(imgs.map(img=>img.decode()))
+                    if(!imgs.some(img=>img.naturalWidth>img.naturalHeight*1.6))throw Error('missing wordmark: '+$('#iconStatus').textContent)
+                    imgs[0].click()
+                    if(JSON.stringify(state)!==saved)throw Error('unsaved changes')
+                    return imgs.map(img=>[img.naturalWidth,img.naturalHeight])
+                  }finally{siteCandidates=publicSearch;$('dialog .close').click()}
+                }
+                await editor('https://fixture.invalid/')
+                if(site.startsWith('https://'))return await editor(site)
                 const icon=await requestLogo(site)
                 if(!icon?.startsWith('data:image/png;'))throw Error('no logo')
                 const cached=await cachedAsset(undefined,'site-logo:'+site)
@@ -60,7 +86,7 @@ final class AssetTestBridge: NSObject, WKScriptMessageHandlerWithReply {
             try? FileManager.default.removeItem(at:dir)
             exit(resultCode)
         }
-        DispatchQueue.main.asyncAfter(deadline:.now()+20){exit(2)}
+        DispatchQueue.main.asyncAfter(deadline:.now()+45){exit(2)}
         app.run()
     }
 }
