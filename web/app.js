@@ -21,7 +21,7 @@ function notice(msg,restore=false){
  }
  timer=setTimeout(()=>el.hidden=true,5500)
 }
-const release='0.2.17'
+const release='0.2.23'
 const mirror=globalThis.browser?.storage?.local
 const snapshotKey='homeForSafariBackupV1'
 let lastWrite=Promise.resolve()
@@ -319,6 +319,20 @@ function pick(accept,done){
  el.onchange=async()=>{if(el.files.length)try{await done(el.files[0])}catch{alert(t('Не удалось прочитать файл','Cannot read file'))}}
  el.click()
 }
+// Dialog padding and the backdrop both target the dialog in Safari.
+function onEditorBackdrop(event){
+ if(event.target!==modal||!modal.open||!modal.querySelector('#iconPreview'))return false
+ const rect=modal.getBoundingClientRect()
+ return event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom
+}
+let backdropDown=false
+modal.addEventListener('pointerdown',event=>{backdropDown=event.button===0&&!event.ctrlKey&&onEditorBackdrop(event)})
+modal.addEventListener('pointercancel',()=>{backdropDown=false})
+modal.addEventListener('click',event=>{
+ const dismiss=backdropDown&&onEditorBackdrop(event)
+ backdropDown=false
+ if(dismiss)modal.close()
+})
 function edit(i,fromTab){
  const item=list()[i]||fromTab||{}, group=!!item.items, draft={...item}
  panel.hidden=true
@@ -503,6 +517,15 @@ async function showBackups(){
    }
  }catch{versions.textContent=t('Копии недоступны. Проверьте подключение к приложению.','Backups unavailable. Check the app connection.')}
 }
+async function openApp(destination){
+ try{
+   const message={op:'openApp',destination}
+   const result=standalone?await localPost('/open',message):await extensionState(message)
+   if(result?.opened)return true
+ }catch{}
+ notice(t('Откройте Home for Safari из Finder.','Open Home for Safari from Finder.'))
+ return false
+}
 function settings(){
  const p=prefs(),r=ru(),line=(k,a,b,opts)=>{
  const v=p[k]
@@ -515,11 +538,11 @@ function settings(){
    `<div class="widget" data-widget="${k}" draggable="true" title="${hint}"><i aria-hidden="true"></i>${line(k,...widgetNames[k])}</div>`)
  const block=(s,...rows)=>`<h3>${s}</h3><div class="group">${rows.join('')}</div>`
  panel.innerHTML=heading(t('Настройки','Settings'))+block('Home for Safari '+release+' · '+(inExtension?t('Расширение','Extension'):standalone?t('Автономный режим','Standalone'):t('Локальная страница','Local page')),
- ...(standalone||inExtension?[`<div class="appLink"><a href="homeforsafari://settings">${icon('settings')}${t('Настройки приложения','App settings')}</a></div>`]:[]),
+ ...(standalone||inExtension?[`<div class="appLink"><button type="button" id="appSettings">${icon('settings')}${t('Настройки приложения','App settings')}</button></div>`]:[]),
  line('lang','Язык','Language',{auto:t('Системный','System'),ru:'Русский',en:'English'}),
  line('theme','Тема','Theme',{auto:t('Системная','System'),light:t('Светлая','Light'),dark:t('Тёмная','Dark')}),
  line('siteLogos','Подбирать иконки для новых сайтов','Find icons for new sites'),
- ...(inExtension?['<small>'+t('Чтобы обновить иконку, откройте сайт и выберите «Обновить иконку сайта в избранном» в меню Home for Safari. При посещении сайта иконка не меняется.','To refresh an icon, open the site and choose “Update favorite icon” in the Home for Safari menu. Visiting a site alone never changes its icon.')+'</small>']:[]),
+ ...(inExtension?['<small>'+t('Чтобы обновить иконку, откройте сайт и выберите «Обновить иконку сайта в избранном» в меню Home for Safari.','To refresh an icon, open the site and choose “Update favorite icon” in the Home for Safari menu.')+'</small>']:[]),
  line('blank','Открывать в новой вкладке','Open in new tab'))+
  block(t('Избранное','Favorites'),line('mode','Стиль','Style',modes()),line('labels','Названия','Labels'),
  line('cols','Столбцы','Columns',[2,8]),line('size','Размер','Size',[128,300]),line('gap','Интервал','Spacing',[4,40]),
@@ -573,12 +596,19 @@ function settings(){
  if(!dl)throw Error()
  undo=structuredClone(state);state.items.push(...read(dl));folder=null;panel.hidden=true;save();notice(t('Добавлено ','Added ')+count,true)
  })
- $('#movie').onclick=()=>{
-   p.wall=true
-   save()
+ if($('#appSettings'))$('#appSettings').onclick=()=>openApp('settings')
+ $('#movie').onclick=async event=>{
+   if(standalone||inExtension){
+     event.preventDefault()
+     if(!await openApp('wallpapers'))return
+   }
+   if(!p.wall){
+     p.wall=true
+     panel.querySelector('[data-k="wall"] input').checked=true
+     save()
+   }
    wallpaper()
    refreshWallpaper()
-   panel.hidden=true
  }
 
 }
@@ -887,6 +917,7 @@ async function refreshState(first=false){
  }finally{checking=false}
 }
 async function start(){
+ if(standalone)closeOlderLocalFavorites().catch(()=>{})
  await loadState()
  await refreshState(true)
  if(standalone||inExtension){
@@ -907,7 +938,9 @@ if(inExtension){
  document.addEventListener('visibilitychange',refreshWallpaper)
  setInterval(refreshWallpaper,30000)
 }
-if(location.hash==='#add'&&globalThis.browser){
+if(inExtension&&location.hash==='#add')openPendingSite()
+}
+function openPendingSite(){
  browser.storage.local.get('pending').then(({pending})=>{
    if(!pending)return
    browser.storage.local.remove('pending')
@@ -921,5 +954,14 @@ if(location.hash==='#add'&&globalThis.browser){
    }else edit(undefined,{url,name})
  })
 }
+
+// The local app can only close exact matches in the marked tab's window.
+async function closeOlderLocalFavorites(){
+ if(!access||document.hidden)return
+ const token=crypto.randomUUID()
+ const hash='#new-'+token
+ history.replaceState(null,'',location.pathname+hash)
+ try{await localPost('/close-older',{token})}
+ finally{if(location.hash===hash)history.replaceState(null,'',location.pathname)}
 }
 start()

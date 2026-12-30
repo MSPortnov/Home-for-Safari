@@ -39,6 +39,15 @@ final class Handler: NSObject, NSExtensionRequestHandling {
         let item=context.inputItems.first as? NSExtensionItem
         let request=item?.userInfo?[SFExtensionMessageKey] as? [String:Any] ?? [:]
         let reply=NSExtensionItem()
+        if request["op"] as? String=="openApp" {
+            let destination=request["destination"] as? String
+            Task { @MainActor in
+                let opened=await AppLink.open(destination)
+                reply.userInfo=[SFExtensionMessageKey:["opened":opened]]
+                context.completeRequest(returningItems:[reply])
+            }
+            return
+        }
         if let message=request as? [String:String],let op=message["op"],["load","save","backups","backup"].contains(op) {
             let response=(try? SettingsStore().reply(message)) ?? ["error":"storage"]
             reply.userInfo=[SFExtensionMessageKey:response]

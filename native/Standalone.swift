@@ -8,7 +8,6 @@ import ServiceManagement
     @Published var cloudStatus=""
     @Published var login=SMAppService.mainApp.status == .enabled
     @Published var cloud=UserDefaults.standard.bool(forKey:"cloudSync")
-    @Published var enabled=UserDefaults.standard.object(forKey:"localMode") as? Bool ?? true
     let ru=Locale.preferredLanguages.first?.hasPrefix("ru")==true
     func tr(_ a:String,_ b:String)->String {ru ? a:b}
     private var service:LocalServer?
@@ -16,7 +15,8 @@ import ServiceManagement
     private var timer:Timer?
     init(){
         do{try SettingsStore().setup();try SettingsStore().setCloudEnabled(cloud)}catch{notice=error.localizedDescription}
-        if enabled{start()}
+        // Safari restores its configured homepage when the extension stops.
+        start()
         sync()
         timer=Timer.scheduledTimer(withTimeInterval:15,repeats:true){ [weak self] _ in
             Task { @MainActor in self?.sync() }
@@ -44,11 +44,6 @@ import ServiceManagement
                 }
             }
         }catch{service=nil;notice=error.localizedDescription}
-    }
-    func mode(_ on:Bool){
-        enabled=on
-        UserDefaults.standard.set(on,forKey:"localMode")
-        if on{start()}else{service?.stop();service=nil;online=false;notice=""}
     }
     func setLogin(_ on:Bool){
         do{

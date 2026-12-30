@@ -4,29 +4,31 @@
 
 Make your favorite sites the first thing you see in a new Safari tab. Choose full site logos, rearrange widgets and use a Mac video wallpaper. The page runs locally and opens offline. Visiting websites and fetching new logos requires a network connection.
 
-## Download 0.2.17
+## Download 0.2.23
 
 Both builds require **macOS 15 or later**. Choose ** → About This Mac** and check the chip or processor.
 
 | Your Mac | Download |
 | --- | --- |
-| Apple silicon (M1 or later) | [Apple silicon ZIP (arm64)](https://github.com/MSPortnov/Home-for-Safari/releases/download/v0.2.17/Home-for-Safari-0.2.17-macOS-arm64.zip) |
-| Intel | [Intel ZIP (x86_64)](https://github.com/MSPortnov/Home-for-Safari/releases/download/v0.2.17/Home-for-Safari-0.2.17-macOS-x86_64.zip) |
+| Apple silicon (M1 or later) | [Apple silicon ZIP (arm64)](https://github.com/MSPortnov/Home-for-Safari/releases/download/v0.2.23/Home-for-Safari-0.2.23-macOS-arm64.zip) |
+| Intel | [Intel ZIP (x86_64)](https://github.com/MSPortnov/Home-for-Safari/releases/download/v0.2.23/Home-for-Safari-0.2.23-macOS-x86_64.zip) |
 
-[Release notes and SHA-256 checksums](https://github.com/MSPortnov/Home-for-Safari/releases/tag/v0.2.17). Existing homepages without `index.html` redirect automatically when you open a new tab.
+[Release notes and SHA-256 checksums](https://github.com/MSPortnov/Home-for-Safari/releases/tag/v0.2.23). Existing homepages without `index.html` redirect automatically when you open a new tab.
 
 ## Install
 
 Standalone mode works without Xcode, a paid developer membership or a Safari extension.
 
 1. Unzip the download, move **Home for Safari.app** to **Applications** and open it there.
-2. Enable **Standalone mode without extension** and **Open at login**. Approve the login item in System Settings if prompted.
+2. Enable **Open at login**. Approve the login item in System Settings if prompted.
 3. Click **Open in Safari** and wait for Favorites to load. Use this button the first time to pair Safari with the app.
 4. Keep Favorites active and open **Safari → Settings → General** (⌘,). Click **Set to Current Page**. The homepage address should be `http://127.0.0.1:49173/index.html`.
-5. Set both **New windows open with** and **New tabs open with** to **Homepage**. If the Home for Safari extension still controls new tabs, disable it under **Extensions**.
+5. Set both **New windows open with** and **New tabs open with** to **Homepage**. Temporarily disable the extension before setup. You can then enable it again and select Home for Safari for new windows and tabs. Safari falls back to the local homepage when the extension is disabled.
 6. Close the app window with the red button. Press **⌘T** in Safari to check that Favorites opens. The app continues running in the background without a menu bar icon.
 
 The builds are signed locally and have not been notarized by Apple. If macOS blocks launch, verify the download source and compare the checksum with the release notes. Follow [Apple’s instructions for opening apps](https://support.apple.com/en-us/guide/mac-help/mh40616/mac). Leave macOS security protections enabled.
+
+When you open Favorites again in the same window, the new tab stays active and the previous one closes. Save any edits in the site editor first. In standalone mode, the app needs permission to automate Safari to close the previous tab.
 
 ## Update
 
@@ -34,7 +36,7 @@ Quit the app, replace it in the same folder, launch the new version and click **
 
 ## Troubleshooting
 
-- **Safari can’t connect to 127.0.0.1.** Launch Home for Safari from Applications, enable standalone mode and click **Open in Safari**. Check **Open at login**. Clicking **Quit** stops the local server.
+- **Safari can’t connect to 127.0.0.1.** Launch Home for Safari from Applications and click **Open in Safari**. Check **Open at login**. Clicking **Quit** stops the local server.
 - **Safari asks to pair again.** Click **Open in Safari** after clearing website data or switching Safari profiles.
 - **Where are wallpapers and iCloud settings?** Open **Settings → App settings** in the bottom right of Favorites, or open Home for Safari from Finder.
 - **How do I restore Safari’s start page?** Choose **Start Page** for new windows and tabs, restore your previous homepage and turn off **Open at login**.
@@ -71,8 +73,6 @@ In **Settings → Widgets**, drag Search onto Clock to put search above the cloc
 
 Automatic discovery for new sites checks public homepage markup and linked stylesheets. It favors full logos, then large icons, then small icons. It can combine a separate overlay with an SVG wordmark. Results are stored locally. Automatic discovery omits cookies, bookmark paths and login details. The local HTML version is subject to CORS restrictions. You can disable automatic discovery in Settings.
 
-Visiting a site does not change its saved icon.
-
 ## Optional Safari extension
 
 Enable Home for Safari in Safari’s extension settings to add the current page with the toolbar button. The locally signed build requires [Safari developer mode](https://developer.apple.com/documentation/safariservices/running-your-safari-web-extension). You may need to allow unsigned extensions again after restarting Safari. **Local HTML** opens the legacy file-based version with its own separate data.
@@ -89,6 +89,6 @@ On a Mac with Command Line Tools installed, run `bash build.sh`. The app and ZIP
 
 Run `node tests/test.cjs` with Playwright and Chromium installed. To test macOS WebKit, compile `swiftc -parse-as-library tests/WebKit.swift -o build/webtest` and run `build/webtest "$PWD/web"`. For a video test use a temporary copy of web and run the compiled tests/Check.swift with native/Aerial.swift against that copy first. Check.swift writes an aerial clip and poster, replacing any existing files of those names.
 
-Test icons with `node tests/logos.cjs`. For an offline native check compile `swiftc native/SiteAssets.swift tests/CheckSite.swift -o build/sitecheck` and run `python3 tests/site_fixture.py ./build/sitecheck`. For WebKit run `swiftc -parse-as-library native/SiteAssets.swift native/RenderedHeader.swift tests/LogoWebKit.swift -o build/logotest`, then `python3 tests/site_fixture.py ./build/logotest`. Compile Handler.swift together with SiteAssets.swift, RenderedHeader.swift and SettingsStore.swift for the playback and bridge tests.
+Test icons with `node tests/logos.cjs`. For an offline native check compile `swiftc native/SiteAssets.swift tests/CheckSite.swift -o build/sitecheck` and run `python3 tests/site_fixture.py ./build/sitecheck`. For WebKit run `swiftc -parse-as-library native/SiteAssets.swift native/RenderedHeader.swift tests/LogoWebKit.swift -o build/logotest`, then `python3 tests/site_fixture.py ./build/logotest`. Compile Handler.swift together with AppLink.swift, SiteAssets.swift, RenderedHeader.swift and SettingsStore.swift for the playback and bridge tests.
 
-Test the standalone mode while the app is stopped with `swiftc -parse-as-library native/SiteAssets.swift native/LocalServer.swift native/IconScan.swift native/RenderedHeader.swift native/SettingsStore.swift tests/Standalone.swift -o build/dualcheck` and `build/dualcheck`. The test uses two temporary profiles and a temporary folder instead of iCloud Drive.
+Test the standalone mode while the app is stopped with `swiftc -parse-as-library native/SiteAssets.swift native/LocalServer.swift native/AppLink.swift native/IconScan.swift native/RenderedHeader.swift native/SettingsStore.swift tests/Standalone.swift -o build/dualcheck` and `build/dualcheck`. The test uses two temporary profiles and a temporary folder instead of iCloud Drive.

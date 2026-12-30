@@ -94,7 +94,21 @@ import AppKit
                         const saved=await localPost('/state',{op:'load'})
                         if(!JSON.parse(saved.state).prefs.clock)throw Error('write')
                         settings()
-                        if($('#export')||!$('.appLink a')||$('#import').textContent!=='Загрузить закладки из Safari')throw Error('settings UI')
+                        if($('#export')||!$('.appLink button')||$('#import').textContent!=='Загрузить закладки из Safari')throw Error('settings UI')
+                        const post=localPost,href=location.href
+                        let opened=false
+                        localPost=async(path,msg)=>({opened:opened=path==='/open'&&msg.destination==='settings'})
+                        await $('#appSettings').onclick()
+                        localPost=post
+                        if(!opened||location.href!==href||panel.hidden)throw Error('settings navigation')
+                        panel.scrollTop=240
+                        const offset=panel.scrollTop
+                        localPost=async(path,msg)=>({opened:opened=path==='/open'&&msg.destination==='wallpapers'})
+                        const click=new MouseEvent('click',{cancelable:true})
+                        await $('#movie').onclick(click)
+                        localPost=post
+                        window.dispatchEvent(new Event('focus'))
+                        if(!opened||!click.defaultPrevented||panel.hidden||panel.scrollTop!==offset||location.href!==href)throw Error('wallpaper settings navigation')
                         await showBackups()
                         if(document.querySelectorAll('#versions button').length!==3)throw Error('backup list')
                         window.confirm=()=>true
@@ -168,7 +182,23 @@ import AppKit
                         if(preview.offsetWidth!==actual.offsetWidth||preview.offsetHeight!==actual.offsetHeight||getComputedStyle(pic).objectFit!=='contain')throw Error('preview layout')
                         document.querySelector('dialog form').requestSubmit()
                         if(!state.items[0].pic||state.items[0].name!=='Draft')throw Error('save')
-                        return 'Editor preview, two buttons, cancel, draft and save passed'
+                        edit(0)
+                        const baseline=JSON.stringify(state)
+                        $('#name').value='Discard'
+                        $('#name').dispatchEvent(new Event('input'))
+                        const rect=modal.getBoundingClientRect()
+                        const inside={clientX:rect.left+6,clientY:rect.top+6}
+                        const outside={clientX:1,clientY:1}
+                        const gesture=(a,b)=>{
+                          modal.dispatchEvent(new PointerEvent('pointerdown',a))
+                          modal.dispatchEvent(new MouseEvent('click',b))
+                        }
+                        gesture(inside,inside)
+                        gesture(inside,outside)
+                        if(!modal.open)throw Error('inside click or drag dismissed editor')
+                        gesture(outside,outside)
+                        if(modal.open||JSON.stringify(state)!==baseline)throw Error('backdrop cancel')
+                        return 'Editor preview, save and backdrop cancel passed'
                     """,arguments:["markup":markup],in:nil,contentWorld:.page)
                     print(editor as Any)
                     try? fs.removeItem(at:temp)

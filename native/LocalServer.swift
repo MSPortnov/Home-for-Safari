@@ -41,6 +41,31 @@ final class LocalServer: @unchecked Sendable {
         }
         service.start(queue:queue)
     }
+    // Only the fresh tab has this one-time fragment. Never close a tab
+    // by index alone, or inspect a different Safari window.
+    @MainActor private static func closeOlderHomes(_ token:String)->Bool {
+        guard UUID(uuidString:token) != nil else{return false}
+        let script="""
+        with timeout of 2 seconds
+          tell application "Safari"
+            if not running or (count of windows) is 0 then return false
+            set w to front window
+            set expected to "\(home.absoluteString)#new-\(token)"
+            set oldAddress to "\(home.absoluteString)"
+            if (URL of current tab of w) is not expected then return false
+            set matches to (every tab of w whose URL is oldAddress)
+            repeat with i from (count of matches) to 1 by -1
+                if (URL of current tab of w) is not expected then return false
+                set previousTab to item i of matches
+                if (URL of previousTab) is oldAddress then close previousTab
+            end repeat
+            return true
+          end tell
+        end timeout
+        """
+        var error:NSDictionary?
+        return NSAppleScript(source:script)?.executeAndReturnError(&error).booleanValue ?? false
+    }
     func stop(){listener?.cancel();listener=nil}
     private func receive(_ c:NWConnection,_ existing:Data){
         c.receive(minimumIncompleteLength:1,maximumLength:16384){[weak self] chunk,_,done,error in
@@ -79,6 +104,20 @@ final class LocalServer: @unchecked Sendable {
                     }catch{self.fail(c,500)}
                     return
                 }
+                if path=="/close-older",let token=message["token"] {
+                    Task {
+                        let closed=await Self.closeOlderHomes(token)
+                        self.send(c,Data((closed ? #"{"closed":true}"# : #"{"closed":false}"#).utf8),"application/json")
+                    }
+                    return
+                }
+                if path=="/open" {
+                    Task {
+                        let opened=await AppLink.open(message["destination"])
+                        self.send(c,Data((opened ? #"{"opened":true}"# : #"{"opened":false}"#).utf8),"application/json")
+                    }
+                    return
+                }
                 if path=="/scan",let target=message["url"] {
                     Task {
                         let result=await IconScan.scan(target)
@@ -107,7 +146,7 @@ final class LocalServer: @unchecked Sendable {
             let types=["/index.html":"text/html; charset=utf-8","/style.css":"text/css","/icon.png":"image/png",
                        "/home-32.png":"image/png","/favicon.ico":"image/x-icon","/apple-touch-icon.png":"image/png",
                        "/apple-touch-icon-precomposed.png":"image/png",
-                       "/app.js":"text/javascript","/logos.js":"text/javascript","/defaults.js":"text/javascript",
+                       "/tabs.js":"text/javascript","/app.js":"text/javascript","/logos.js":"text/javascript","/defaults.js":"text/javascript",
                        "/desktop.js":"text/javascript","/aerial.jpg":"image/jpeg","/aerial.mp4":"video/mp4"]
             guard let type=types[path] else{self.fail(c,404);return}
             let name:String

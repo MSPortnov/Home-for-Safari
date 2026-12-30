@@ -16,7 +16,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         .paramDescriptor(forKeyword:AEKeyword(keyAEPropData))?.enumCodeValue == OSType(keyAELaunchedAsLogInItem)
 
     var body: some Scene {
-        WindowGroup("Home for Safari", id:"home") { Setup(app:app) }
+        WindowGroup("Home for Safari", id:"home") {
+            Setup(app:app).handlesExternalEvents(preferring:["*"],allowing:["*"])
+        }
             .windowResizability(.contentSize)
             .defaultLaunchBehavior(loginLaunch ? .suppressed : .presented)
             .commands { CommandGroup(replacing:.newItem) {} }
@@ -30,7 +32,10 @@ struct Setup: View {
     private var clip: URL { dir.appendingPathComponent("aerial.mp4") }
     private let ru = Locale.preferredLanguages.first?.hasPrefix("ru") == true
     private func tr(_ a:String,_ b:String)->String {ru ? a:b}
+    @Environment(\.dismiss) private var dismiss
+    @ViewState private var directPicker=false
     @ViewState private var gallery=false
+    @ViewState private var pickerError=""
     @ViewState private var choices=[Aerial.Choice]()
     @ViewState private var query=""
     @AppStorage("source") private var source=""
@@ -43,6 +48,26 @@ struct Setup: View {
     private let timer=Timer.publish(every:30,on:.main,in:.common).autoconnect()
 
     var body: some View {
+        VStack(spacing:0) {
+            if directPicker {
+                picker.onExitCommand {dismiss()}
+            } else {
+                settings
+            }
+        }
+        .navigationTitle(directPicker ? tr("Обои Mac","Mac wallpapers") : "Home for Safari")
+        .onAppear { install(); refreshChoices() }
+        .onOpenURL { url in
+            guard url.scheme=="homeforsafari",["settings","wallpapers"].contains(url.host ?? "") else{return}
+            gallery=false
+            directPicker=url.host=="wallpapers"
+            if directPicker {resetPicker()}
+            NSApp.activate()
+        }
+        .sheet(isPresented:$gallery){picker}
+        .onReceive(timer){_ in sync()}
+    }
+    private var settings: some View {
         VStack(alignment:.leading,spacing:18) {
             HStack(spacing:16) {
                 Image(nsImage:NSApp.applicationIconImage).resizable().frame(width:74,height:74)
@@ -60,22 +85,14 @@ struct Setup: View {
             Divider()
             footer
         }.padding(26).frame(width:540)
-        .onAppear { install(); refreshChoices() }
-        .onOpenURL { url in
-            guard url.scheme=="homeforsafari",["settings","wallpapers"].contains(url.host ?? "") else{return}
-            NSApp.activate()
-            if url.host=="wallpapers" {openGallery()}
-        }
-        .sheet(isPresented:$gallery){picker}
-        .onReceive(timer){_ in sync()}
     }
     private func refreshChoices(){
         choices=Aerial.choices(language:ru ? "ru":"en")
     }
-    private func openGallery(){
+    private func resetPicker(){
         query=""
+        pickerError=""
         refreshChoices()
-        gallery=true
     }
     private var picker: some View {
         VStack(alignment:.leading,spacing:14) {
@@ -83,7 +100,9 @@ struct Setup: View {
                 Text(tr("Обои Mac","Mac wallpapers")).font(.title.bold())
                 Spacer()
                 Button(tr("Обновить","Refresh")){refreshChoices()}
-                Button(tr("Закрыть","Close")){gallery=false}.keyboardShortcut(.cancelAction)
+                if !directPicker {
+                    Button(tr("Закрыть","Close")){gallery=false}.keyboardShortcut(.cancelAction)
+                }
             }
             if choices.isEmpty {
                 Text(tr("В настройках macOS откройте «Обои» и загрузите пейзаж, город или подводную съёмку. Затем нажмите «Обновить».","Download an aerial in macOS System Settings → Wallpaper, then click Refresh."))
@@ -95,13 +114,23 @@ struct Setup: View {
                             Button {
                                 gallery=false
                                 match=false
-                                if !hasClip || item.id != source {prepare(item.url)}
+                                if !hasClip || item.id != source {
+                                    prepare(item.url,closePicker:directPicker)
+                                } else if directPicker {
+                                    dismiss()
+                                }
                             } label:{
                                 AerialCard(choice:item,selected:hasClip && item.id==source)
                             }.buttonStyle(.plain).disabled(busy || !ready)
                         }
                     }
                 }.frame(height:300)
+            }
+            if directPicker {
+                if busy {ProgressView(tr("Подготовка видео…","Preparing video…")).controlSize(.small)}
+                else if !pickerError.isEmpty || !ready {
+                    Text(ready ? pickerError : status).foregroundStyle(.red)
+                }
             }
             Button(tr("Загрузить другие обои в macOS…","Get more wallpapers in macOS…")){
                 NSWorkspace.shared.open(URL(string:"x-apple.systempreferences:com.apple.Wallpaper-Settings.extension")!)
@@ -111,7 +140,7 @@ struct Setup: View {
     private func install(){
         do{
             try FileManager.default.createDirectory(at:dir,withIntermediateDirectories:true)
-            for name in ["index.html","icon.png","home-32.png","favicon.ico","apple-touch-icon.png","style.css","app.js","defaults.js","logos.js","desktop.js"] {
+            for name in ["index.html","icon.png","home-32.png","favicon.ico","apple-touch-icon.png","style.css","tabs.js","app.js","defaults.js","logos.js","desktop.js"] {
                 let dest=dir.appendingPathComponent(name)
                 if name=="desktop.js" && FileManager.default.fileExists(atPath:dest.path){continue}
                 let src=Bundle.main.resourceURL!.appendingPathComponent("web/"+name)
@@ -129,7 +158,8 @@ struct Setup: View {
         if hasClip && url.path==source{return}
         if attempted != url.path {attempted=url.path;prepare(url)}
     }
-    private func prepare(_ url:URL){
+    private func prepare(_ url:URL,closePicker:Bool=false){
+        pickerError=""
         busy=true
         status=tr("Подготовка видео…","Preparing video…")
         Task {
@@ -140,23 +170,25 @@ struct Setup: View {
                 refreshChoices()
                 hasClip=true
                 status=tr("Готово. Обновите страницу в Safari.","Done. Reload the page in Safari.")
-            }catch{status=error.localizedDescription}
+                if closePicker && directPicker {dismiss()}
+            }catch{
+                status=error.localizedDescription
+                if closePicker {pickerError=status}
+            }
         }
     }
     private var instructions: some View {
         GroupBox {
             VStack(alignment:.leading,spacing:9) {
-                Toggle(tr("Автономный режим без расширения","Standalone mode without extension"),isOn:Binding(get:{app.enabled},set:app.mode)).font(.headline)
-                if app.enabled {
-                    Text(tr("Откройте «Избранное». В Safari → Настройки → Основные задайте текущую страницу для домашней страницы, новых окон и вкладок.","Open Favorites. In Safari → Settings → General set the current page as the homepage, then choose Homepage for new windows and tabs."))
-                    HStack {
-                        Button(tr("Открыть в Safari","Open in Safari")){app.open()}.buttonStyle(.borderedProminent)
-                        Button(tr("Скопировать адрес","Copy address")){
-                            NSPasteboard.general.clearContents()
-                            NSPasteboard.general.setString(LocalServer.home.absoluteString,forType:.string)
-                        }
-                    }.disabled(!app.online)
-                }else{Text(tr("Включите Home for Safari в настройках расширений Safari.","Enable Home for Safari in Safari extension settings."))}
+                Text(tr("Автоматическое переключение","Automatic switching")).font(.headline)
+                Text(tr("Без расширения Safari открывает локальную страницу. Для первой настройки отключите расширение, откройте страницу и назначьте её домашней для новых окон и вкладок. Затем можно включить расширение.","Safari uses the local homepage when the extension is off. For initial setup, disable the extension, open the page and set it as the homepage for new windows and tabs. Then you can enable the extension."))
+                HStack {
+                    Button(tr("Открыть в Safari","Open in Safari")){app.open()}.buttonStyle(.borderedProminent)
+                    Button(tr("Скопировать адрес","Copy address")){
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(LocalServer.home.absoluteString,forType:.string)
+                    }
+                }.disabled(!app.online)
                 Toggle(tr("Запускать при входе в macOS","Open at login"),isOn:Binding(get:{app.login},set:app.setLogin))
                 Toggle(tr("Синхронизация через iCloud Drive","Sync via iCloud Drive"),isOn:Binding(get:{app.cloud},set:app.setCloud))
                 if !app.cloudStatus.isEmpty{Text(app.cloudStatus).font(.caption).foregroundStyle(.secondary)}
@@ -172,7 +204,7 @@ struct Setup: View {
                     Toggle(tr("Как на рабочем столе, пока приложение открыто","Follow desktop while this app is open"),isOn:$match)
                         .onChange(of:match){_,on in if on {attempted="";sync()} }
                     HStack {
-                        Button(tr("Выбрать обои…","Choose wallpaper…")){openGallery()}
+                        Button(tr("Выбрать обои…","Choose wallpaper…")){resetPicker();gallery=true}
                         if hasClip,let item=choices.first(where:{$0.id==source}){
                             Text(item.name).foregroundStyle(.secondary)
                         }
